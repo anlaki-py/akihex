@@ -1,0 +1,33 @@
+name: Set up Hex for Android
+description: Prepare Java, Gradle and the Android SDK on a GitHub-hosted runner
+inputs:
+  native:
+    description: Install the Android Rust target, cargo-ndk and the pinned NDK
+    default: 'false'
+  cache-key:
+    description: Gradle cache encryption key
+    required: false
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+      with:
+        java-version: '21'
+        distribution: temurin
+    - uses: gradle/actions/setup-gradle@50e97c2cd7a37755bbfafc9c5b7cafaece252f6e # v6.1.0
+      with:
+        cache-encryption-key: ${{ inputs.cache-key }}
+        gradle-home-cache-cleanup: true
+    - shell: bash
+      run: |
+        set -euo pipefail
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+    - if: inputs.native == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        ndk=$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;${ndk:?Missing ndkVersion}"
+        echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+        rustup target add aarch64-linux-android
+        cargo install cargo-ndk --locked

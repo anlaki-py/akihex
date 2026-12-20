@@ -1,0 +1,159 @@
+name: Publish Android release
+
+on:
+  workflow_call:
+    inputs:
+      channel:
+        required: true
+        type: string
+
+concurrency:
+  group: hex-android-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Determine Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version_name: ${{ steps.version.outputs.version_name }}
+      version_code: ${{ steps.version.outputs.version_code }}
+      is_beta: ${{ steps.version.outputs.is_beta }}
+      channel: ${{ inputs.channel }}
+    steps:
+      - name: Check release branch
+        env:
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          case "$GITHUB_EVENT_NAME:$CHANNEL:$GITHUB_REF" in
+            workflow_dispatch:stable:refs/heads/master|workflow_dispatch:beta:refs/heads/beta) ;;
+            *) echo "::error::Dispatch stable from master or beta from beta"; exit 1 ;;
+          esac
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+      - name: Determine version and check release notes
+        id: version
+        env:
+          CHANNEL: ${{ inputs.channel }}
+        run: python3 .github/release/version.py
+
+  checks:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    secrets:
+      GRADLE_CACHE_ENCRYPTION_KEY: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
+
+  build:
+    name: Build Signed APK
+    needs: [version, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      RELEASE_TAG: ${{ needs.version.outputs.tag }}
+      VERSION_NAME: ${{ needs.version.outputs.version_name }}
+      VERSION_CODE: ${{ needs.version.outputs.version_code }}
+      RELEASE_CHANNEL: ${{ inputs.channel }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: ./.github/actions/android
+        with:
+          native: 'true'
+          cache-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
+      - name: Build native libraries
+        run: android/build-core.sh
+      - name: Sign release APK
+        working-directory: android
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f "$KEYSTORE_FILE"' EXIT
+          printf '%s' "${KEYSTORE_BASE64:?}" | base64 -d > "$KEYSTORE_FILE"
+          unset KEYSTORE_BASE64
+          ./gradlew assembleRelease -PskipCore --parallel --build-cache --no-daemon --stacktrace \
+            -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" -PciBuild
+      - name: Prepare and verify release assets
+        run: python3 .github/release/assets.py
+      - name: Upload release assets
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: release-assets-${{ needs.version.outputs.tag }}
+          path: release-assets/
+          retention-days: 90
+          if-no-files-found: error
+
+  release:
+    name: Publish ${{ needs.version.outputs.channel }} release
+    needs: [version, build]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: Download release assets
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: release-assets-${{ needs.version.outputs.tag }}
+          path: artifacts/
+
+      - name: Create and push tag
+        shell: bash
+        run: |
+          git tag "${{ needs.version.outputs.tag }}" "$GITHUB_SHA"
+          git push origin "${{ needs.version.outputs.tag }}"
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@153bb8e04406b158c6c84fc1615b65b24149a1fe # v2.6.1
+        with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          files: |
+            artifacts/*.apk
+            artifacts/checksums-sha256.txt
+            artifacts/release-metadata.json
+          name: Hex for Android ${{ needs.version.outputs.tag }}
+          body_path: artifacts/release-notes.md
+          generate_release_notes: false
+          draft: false
+          prerelease: ${{ needs.version.outputs.is_beta == 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  notify-failure:
+    name: Notify on Failure
+    needs: [version, checks, build, release]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Create failure issue
+        shell: bash
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$CHANNEL release failure ($(date +%Y-%m-%d))" \
+            --body "Pipeline failed for commit [\`${GITHUB_SHA::7}\`](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}).
+
+          **Run:** [${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})
+          **Branch:** \`${GITHUB_REF_NAME}\`" \
+            --label bug

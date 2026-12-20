@@ -1,31 +1,36 @@
-<!-- tallow -->
-# Hex Agent Guide
+# Hex for Android
 
-## Private Kit Tool
+## GitHub Actions only
 
-`dev` and `production` take changes only through pull requests (Dax's
-ruleset; `.github/` changes also need Dax). Branch from `dev`, open a PR to
-`dev`, and merge it yourself once it compiles (don't wait on CI); merge any open PR without
-asking. After merging, update the installed copy. See
-`~/code/control/AGENTS.md`. Publish releases from `dev`. Fast-forward
-`production` only to deploy the site; never commit to it.
-There is no `main`.
+**Never attempt to build or test this app on the local machine.** This applies
+even if the tools are installed. Use GitHub Actions for all builds, lint,
+tests, smoke checks, APK packaging, signing and runtime verification.
 
-## Android fork
+- Do not run Gradle, Cargo, native build scripts, vocabulary self-tests,
+  emulators, ADB or local Actions runners. Do not install or probe toolchains.
+- Review source and diffs locally. Use the CI run for the exact commit as
+  verification. A run on another commit cannot verify uncommitted edits.
+- If the user asks to leave changes uncommitted, leave them local and report
+  that CI is pending. Never push, tag or publish just to get a test result.
+- Do not record audio or use a live device without explicit authorization.
 
-The Android project is self-contained in `android/`. See
-[android/README.md](android/README.md) for setup, architecture and checks.
-This fork currently has only a master base branch. Keep local work on a
-topic branch if the upstream dev branch is unavailable.
+## Project layout
 
-Keep the Rust text modules and their tests in `android/core/src/dictation/`.
-The build must work without a desktop checkout. Verify native changes with
-`cargo test --locked --release` from `android/core/` and Android changes with
-`./gradlew assembleDebug lintDebug testDebugUnitTest` from `android/`.
-Run `android/tools/hex-vocab-sync self-test` for vocabulary sync changes.
-Do not record audio or test on a live device without authorization.
+Keep the Kotlin app and Rust core self-contained under `android/`. Keep
+the text modules and their tests in `android/core/src/dictation/`.
+See [the Android guide](android/README.md) for layout and release setup.
 
-- Release freeze (Kit, 2026-10-22): publish no Hex release on any OS, stable or
-  staging-to-stable, and don't move `production` (it stays at `app-v2.3.1`),
-  until Kit lifts it after the Rune front end has been tested thoroughly on
-  real Macs and Windows PCs. Test builds are fine.
+## Branches and releases
+
+- CI runs on relevant pushes and pull requests to `master` and `beta`, and
+  manually. Pushes and pull requests never create tags or releases.
+- Release Beta runs manually on `beta` only. It publishes a `vX.Y.Z-beta.N`
+  prerelease from the non-empty `## [Unreleased]` section of CHANGELOG.md.
+- Release Stable runs manually on `master` only. It publishes `vX.Y.Z` from
+  the matching non-empty `## [X.Y.Z] - YYYY-MM-DD` section.
+- Keep release notes short and user-facing. Reserve Fixed for shipped bugs.
+  Both channels must run fresh lint and tests before signing, verify the
+  APK, and include the changelog text and URL in release-metadata.json.
+- Changes under `.github/` require Dax's review. The existing release freeze
+  remains in force until Kit lifts it. Do not publish a release or move
+  `production` during the freeze.
