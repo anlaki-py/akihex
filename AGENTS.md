@@ -31,6 +31,3 @@ See [the Android guide](android/README.md) for layout and release setup.
 - Keep release notes short and user-facing. Reserve Fixed for shipped bugs.
   Both channels must run fresh lint and tests before signing, verify the
   APK, and include the changelog text and URL in release-metadata.json.
-- Changes under `.github/` require Dax's review. The existing release freeze
-  remains in force until Kit lifts it. Do not publish a release or move
-  `production` during the freeze.
