@@ -13,8 +13,28 @@ import android.widget.Toast
 internal fun Context.isHexAssistant(): Boolean =
     getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
 
+class AssistantActivity : DictationActivity() {
+    override fun canLaunch() = intent.action == Intent.ACTION_ASSIST && isHexAssistant()
+}
+
+/** Android launches a pinned shortcut as the publishing app, so this activity stays private. */
+class PinnedDictationActivity : DictationActivity() {
+    override fun canLaunch() = true
+}
+
+/** Explicit entry point for activity pickers. Never accept a destination or callback from the caller. */
+class DictateActivity : DictationActivity() {
+    override fun canLaunch(): Boolean {
+        if (Settings(this).externalShortcuts) return true
+        Toast.makeText(this, "Enable External shortcuts in Hex under Activation", Toast.LENGTH_LONG).show()
+        return false
+    }
+}
+
 /** A single foreground dictation. No overlay permission or ongoing service required. */
-class AssistantActivity : Activity() {
+abstract class DictationActivity : Activity() {
+    protected abstract fun canLaunch()
+
     private lateinit var bubble: DotScope
     private var ownsSession = false
     private var result: String? = null
@@ -31,8 +51,8 @@ class AssistantActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.action != Intent.ACTION_ASSIST || savedInstanceState != null || !isHexAssistant() ||
-            getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        if (savedInstanceState != null || getSystemService(KeyguardManager::class.java).isKeyguardLocked ||
+            !canLaunch()
         ) {
             finish()
             return
@@ -101,7 +121,7 @@ class AssistantActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
-        // The assistant window has closed and the original editor can receive input again.
+        // The recording window has closed and the original editor can receive input again.
         result?.let { Delivery.deliver(applicationContext, it, fromAssistant = true) }
         result = null
     }

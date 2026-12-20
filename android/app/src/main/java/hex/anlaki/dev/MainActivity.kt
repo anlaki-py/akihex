@@ -45,6 +45,8 @@ class MainActivity : Activity() {
     private lateinit var statusLine: TextView
     private lateinit var statusAction: LinearLayout
     private lateinit var setupSection: View
+    private val shortcut by lazy { DictationShortcut(this) }
+    private var pinned = false
     private lateinit var activationCard: Ui.Card
     private lateinit var setupCard: Ui.Card
     private lateinit var stage: DotScope
@@ -105,11 +107,23 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        pinned = shortcut.isPinned()
         shown = null
         Dictation.listen(listener)
         Vocabulary.listen(vocabularyListener)
         Vocabulary.sync(this, minGapMs = 30_000)
         refresh()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Some launchers show pin confirmation without pausing this activity.
+        if (!hasFocus) return
+        val isPinned = shortcut.isPinned()
+        if (isPinned != pinned) {
+            pinned = isPinned
+            refresh()
+        }
     }
 
     override fun onPause() {
@@ -157,7 +171,7 @@ class MainActivity : Activity() {
         root.addView(setupSection)
 
         activationCard = ui.card()
-        root.addView(ui.section("Activation · choose one or both"))
+        root.addView(ui.section("Activation"))
         root.addView(activationCard)
 
         // Bubble: what it looks like and when it shows.
@@ -293,7 +307,7 @@ class MainActivity : Activity() {
         if (!::footer.isInitialized) return
         val t = ui.t
         val state = Dictation.state
-        val activation = Activation(isHexAssistant(), accessibilityOn())
+        val activation = activationSettings()
         val missing = setupSteps(activation).filterNot { it.done() }
         val ready = missing.isEmpty() && activation.configured
         showActivation(activation)
@@ -302,10 +316,11 @@ class MainActivity : Activity() {
             state.phase == Dictation.Phase.Loading -> Triple(t.accent, "Starting", "Loading the speech model…")
             state.phase == Dictation.Phase.Recording && !Dictation.previewing -> Triple(t.danger, "Listening", "Tap the bubble to stop")
             state.phase == Dictation.Phase.Transcribing && !Dictation.previewing -> Triple(t.accent, "Transcribing", "")
-            !activation.configured -> Triple(t.faint, "Set up Hex", "Choose Digital assistant or Accessibility below")
+            !activation.configured -> Triple(t.faint, "Set up Hex", "Choose a shortcut, Digital assistant or Accessibility below")
             missing.isNotEmpty() -> Triple(t.faint, "Off", "Finish setting up below")
             DictationService.running && activation.accessibility -> Triple(t.success, "Bubble on", "Tap the bubble, or hold it to talk")
             activation.assistant -> Triple(t.success, "Assistant ready", "Use your phone’s assistant shortcut to dictate")
+            activation.shortcut -> Triple(t.success, "Shortcut ready", "Launch Hex Dictate to start recording")
             else -> Triple(t.faint, "Off", "Turn on to show the bubble")
         }
         statusDot.background = ui.rounded(dot, 4f)
@@ -381,7 +396,7 @@ class MainActivity : Activity() {
 
     private fun turnOn() {
         // Check now, not at the last refresh: setup may have finished meanwhile.
-        val activation = Activation(isHexAssistant(), accessibilityOn())
+        val activation = activationSettings()
         if (!activation.canShowBubble || setupSteps(activation).any { !it.done() }) {
             refresh()
             toast("Finish setting up first")
@@ -404,8 +419,30 @@ class MainActivity : Activity() {
         fun row() = ui.row(title, description, icon, below = ui.button(action) { run() })
     }
 
+    private fun activationSettings() = Activation(
+        assistant = isHexAssistant(),
+        accessibility = accessibilityOn(),
+        pinned = pinned,
+        external = settings.externalShortcuts,
+    )
+
     private fun showActivation(activation: Activation) {
         activationCard.removeAllViews()
+        val shortcutHelp = if (activation.pinned) {
+            "Hex Dictate is pinned. Tap it to record, then tap the bubble to finish."
+        } else {
+            "Tap Hex Dictate to record without changing your default assistant. Tap the bubble to finish."
+        }
+        activationCard.row(ui.row("Home screen shortcut", shortcutHelp, R.drawable.hex_icon_wave,
+            below = ui.button("Add to home screen") {
+                if (!shortcut.requestPin()) toast("This launcher couldn’t add the shortcut. Try External shortcuts.")
+            }))
+        activationCard.row(ui.row("External shortcuts",
+            "Allow other apps to start a visible recording. Select Hex Dictate (DictateActivity) in your shortcut app.",
+            R.drawable.hex_icon_zap, trailing = ui.switch(activation.external) {
+                settings.externalShortcuts = it
+                refresh()
+            }.apply { contentDescription = "Allow external shortcuts" }))
         val assistantHelp = when {
             !activation.assistant -> "Choose Hex as your default digital assistant to start recording with your phone’s shortcut."
             activation.accessibility -> "On · Tap the recording bubble to insert text. If there’s no field, Hex copies it."
@@ -578,7 +615,7 @@ class MainActivity : Activity() {
         sheet.body.addView(field)
         sheet.actions(listOf(button), listOf(ui.button("Done") { sheet.dismiss() }))
         sheet.setOnDismissListener {
-            if (!AssistantActivity.active) {
+            if (!DictationActivity.active) {
                 if (temporary && !DictationService.running) Dictation.disarm() else Dictation.cancel()
             }
         }

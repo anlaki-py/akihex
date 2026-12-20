@@ -1,8 +1,7 @@
 # Hex for Android
 
 An unofficial Android port of [Hex](https://github.com/anomalyco/hex), the
-local dictation app. Start dictating with the assistant shortcut or a floating
-bubble. Hex transcribes on the phone and copies or inserts the text.
+local dictation app. Start dictating with a shortcut or a floating bubble. Hex transcribes on the phone and copies or inserts the text.
 After a one-time model download, nothing you say leaves the phone.
 
 This unofficial fork builds independently of the desktop Hex checkout.
@@ -19,7 +18,20 @@ Intel and AMD devices. The universal APK includes both.
 1. Download `hex-android-v<version>-universal.apk` and open it. Allow your browser or
    file manager to install apps when Android asks.
 2. Open Hex, allow microphone access and download the speech model (731 MB).
-3. Under **Activation**, choose either option or both.
+3. Under **Activation**, choose one or more options.
+
+**Home screen and third-party shortcuts**
+
+Tap **Add to home screen** and confirm in your launcher. On an unlocked phone,
+tap **Hex Dictate** to record, then tap the bubble to finish or hold it to cancel.
+Hex copies your text and shows a confirmation. With Accessibility enabled,
+Hex tries to insert into a focused field first. Neither shortcut requires
+changing your default assistant.
+
+For an activity picker, turn on **External shortcuts** and select **Hex Dictate**
+(`hex.anlaki.dev.DictateActivity`). This lets other apps open the visible
+recording screen and start the microphone. Turn it off to block external
+launches while keeping your pinned shortcut.
 
 **Digital assistant**
 
@@ -79,7 +91,7 @@ transformations, the Silero VAD.
 android/
 ├── core/              Rust cdylib over JNI: engine + text steps
 ├── app/               Kotlin, no AndroidX, no third-party dependencies
-│   ├── AssistantActivity        one foreground recording per assistant shortcut
+│   ├── DictationActivity        foreground recording for the assistant and shortcuts
 │   ├── HexAccessibilityService  owns the bubble (accessibility overlay) and inserts text
 │   ├── Bubble, DotScope         gestures; the Dot scope drawing in four shapes
 │   ├── DictationService         microphone foreground service; keeps the model loaded

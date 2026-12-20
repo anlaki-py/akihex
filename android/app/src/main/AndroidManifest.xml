@@ -25,7 +25,33 @@
             </intent-filter>
         </activity>
 
-        <!-- Only System UI may launch a shortcut that immediately opens the mic. -->
+        <activity
+            android:name=".PinnedDictationActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Activity pickers can find this without adding a second app drawer icon. -->
+        <activity
+            android:name=".DictateActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/dictate"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <action android:name="hex.anlaki.dev.DICTATE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Only System UI may launch the default assistant entry point. -->
         <activity
             android:name=".AssistantActivity"
             android:excludeFromRecents="true"

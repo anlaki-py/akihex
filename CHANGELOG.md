@@ -8,6 +8,7 @@
 
 ### Added
 
+- Pin Hex Dictate to your home screen or enable External shortcuts for third-party launchers. Both work without changing your default assistant.
 - Choose Hex as your digital assistant. Use your phone’s assistant shortcut to start dictating and tap the bubble to stop.
 - Dictate without Accessibility to copy text to the clipboard. Enable Accessibility for automatic insertion and the optional persistent bubble.
 - Turn on Lowercase output in Clean-up to lowercase all dictated text, including replacements.
