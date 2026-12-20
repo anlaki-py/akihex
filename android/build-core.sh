@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
-# Builds libhexcore (Hex's engine and text steps) for arm64-v8a in two CPU
-# variants. HexCore.kt loads the best one the phone supports:
-#   libhexcore_dotprod.so  dotprod + fp16 (most phones since 2018)
-#   libhexcore_base.so     plain ARMv8-A, for anything else (about 40% slower)
-# An i8mm variant measured no faster for this model on a Snapdragon 8 Gen 2.
-# ggml can't pick its kernels at run time in a static build, so each variant
-# is a separate build with its own target directory.
-# Gradle's preBuild runs this; running it by hand is fine too.
+# Build one ABI per CI runner, or all four when invoked by Gradle.
+# Only ARM64 has a second, faster variant selected at runtime by HexCore.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/env.sh"
@@ -16,18 +10,30 @@ command -v cargo-ndk >/dev/null || { echo "cargo-ndk is missing: cargo install c
 
 jobs="${CARGO_BUILD_JOBS:-$(( $(nproc) / 2 > 0 ? $(nproc) / 2 : 1 ))}"
 export CARGO_BUILD_JOBS="$jobs" CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-$jobs}"
-# cmake-rs alone knows no NDK; the NDK's own toolchain file sets it up.
-export CMAKE_TOOLCHAIN_FILE_aarch64_linux_android="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
 export CMAKE_GENERATOR="${CMAKE_GENERATOR:-Ninja}"
-
-out="$here/app/src/main/jniLibs/arm64-v8a"
-mkdir -p "$out"
-rm -f "$out"/libhexcore*.so
 cd "$here/core"
-for variant in dotprod:armv8.2-a+dotprod+fp16 base:armv8-a; do
-    name="${variant%%:*}"
-    arch="${variant#*:}"
-    export TRANSCRIBE_CMAKE_ARGS="-DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 -DGGML_OPENMP=OFF -DGGML_CPU_ARM_ARCH=$arch"
-    cargo ndk -t arm64-v8a -P 30 build --release --locked --lib --target-dir "target/$name"
-    cp "target/$name/aarch64-linux-android/release/libhexcore.so" "$out/libhexcore_$name.so"
+
+build_variant() {
+    local abi=$1 triple=$2 name=$3 flags=${4:-}
+    local out="$here/app/src/main/jniLibs/$abi" target="target/$abi/$name"
+    mkdir -p "$out"
+    export "CMAKE_TOOLCHAIN_FILE_${triple//-/_}=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+    export TRANSCRIBE_CMAKE_ARGS="-DANDROID_ABI=$abi -DANDROID_PLATFORM=android-30 -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF $flags"
+    cargo ndk -t "$abi" -P 30 build --release --locked --lib --target-dir "$target"
+    cp "$target/$triple/release/libhexcore.so" "$out/libhexcore_$name.so"
+}
+
+# Avoid generating instructions specific to the CI host.
+x86_flags="-DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF -DGGML_SSE42=OFF -DGGML_BMI2=OFF"
+if (( $# == 0 )); then set -- arm64-v8a armeabi-v7a x86 x86_64; fi
+for abi in "$@"; do
+    case "$abi" in
+        arm64-v8a)
+            build_variant "$abi" aarch64-linux-android base -DGGML_CPU_ARM_ARCH=armv8-a
+            build_variant "$abi" aarch64-linux-android dotprod -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16 ;;
+        armeabi-v7a) build_variant "$abi" armv7-linux-androideabi base ;;
+        x86) build_variant "$abi" i686-linux-android base "$x86_flags" ;;
+        x86_64) build_variant "$abi" x86_64-linux-android base "$x86_flags" ;;
+        *) echo "Unsupported Android ABI: $abi" >&2; exit 1 ;;
+    esac
 done

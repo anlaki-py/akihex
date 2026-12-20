@@ -15,7 +15,15 @@ android {
         targetSdk = 36
         versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 3
         versionName = providers.gradleProperty("versionName").getOrElse("$baseVersion.0")
-        ndk { abiFilters += "arm64-v8a" }
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            isUniversalApk = true
+        }
     }
 
     val keystore = System.getenv("KEYSTORE_FILE")
@@ -29,6 +37,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             // JNI looks HexCore's natives up by name; nothing to gain from shrinking.
             isMinifyEnabled = false
@@ -45,7 +57,7 @@ android {
 // libhexcore.so comes from ../core through cargo-ndk. Pass -PskipCore to
 // package whatever jniLibs already holds.
 val buildCore by tasks.registering(Exec::class) {
-    description = "Builds Hex's Rust core for arm64-v8a (two CPU variants)"
+    description = "Builds Hex's Rust core for all four Android ABIs"
     workingDir = rootProject.projectDir
     commandLine("bash", rootProject.file("build-core.sh").absolutePath)
     onlyIf { !project.hasProperty("skipCore") }

@@ -60,7 +60,29 @@ jobs:
           path: android/app/build/reports/tests/testDebugUnitTest/
           retention-days: 14
 
+  native:
+    name: Native ${{ matrix.abi }}
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86, x86_64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: ./.github/actions/android
+        with:
+          native: 'true'
+      - run: android/build-core.sh "${{ matrix.abi }}"
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: native-${{ matrix.abi }}
+          path: android/app/src/main/jniLibs/*/*.so
+          if-no-files-found: error
+          retention-days: 1
+
   debug:
+    needs: native
     name: Build Debug APK
     if: github.workflow == 'CI'
     runs-on: ubuntu-latest
@@ -69,13 +91,17 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - uses: ./.github/actions/android
         with:
-          native: 'true'
           cache-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: native-*
+          path: android/app/src/main/jniLibs
+          merge-multiple: true
       - working-directory: android
-        run: ./gradlew assembleDebug --build-cache --no-daemon
+        run: ./gradlew assembleDebug -PskipCore --build-cache --no-daemon
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          name: hex-debug-arm64-v8a
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: hex-debug-universal
+          path: android/app/build/outputs/apk/debug/app-universal-debug.apk
           if-no-files-found: error
           retention-days: 14

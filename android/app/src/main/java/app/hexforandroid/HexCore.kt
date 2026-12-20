@@ -6,6 +6,9 @@ import org.json.JSONObject
 object HexCore {
     /** The libhexcore build this phone's CPU can run (see build-core.sh). */
     val variant: String = run {
+        if (!android.os.Process.is64Bit() || "arm64-v8a" !in android.os.Build.SUPPORTED_64_BIT_ABIS) {
+            return@run "base"
+        }
         val features = runCatching {
             java.io.File("/proc/cpuinfo").readLines().firstOrNull { it.startsWith("Features") }.orEmpty().split(' ', '\t', ':')
         }.getOrDefault(emptyList())
