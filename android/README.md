@@ -13,9 +13,8 @@ App sources and resources live under `android/`. GitHub Actions handles builds a
 The release package is `hex.anlaki.dev`. It installs separately from beta 1.
 
 Hex requires Android 11 or later, about 1.5 GB of free storage and 2 GB of
-available RAM. Choose the APK for your device (`arm64-v8a`, `armeabi-v7a`,
-`x86` or `x86_64`). The universal APK includes all four. On 32-bit devices
-the speech model may exceed the available process address space.
+available RAM. Choose `arm64-v8a` for most phones or `x86_64` for 64-bit
+Intel and AMD devices. The universal APK includes both.
 
 1. Download `hex-android-v<version>-universal.apk` and open it. Allow your browser or
    file manager to install apps when Android asks.
@@ -92,7 +91,7 @@ android/
   clipboard. Older versions splice it into the field's text at the caret
   (`ACTION_SET_TEXT`). Anything that takes neither, or **Insert text ›
   Paste**, goes through the clipboard and `ACTION_PASTE`.
-- **CPU variants:** ARMv7 and x86 devices use their baseline library.
+- **CPU variants:** x86_64 devices use their baseline library.
   ARM64 ships two variants: with dotprod and fp16 (most phones since 2018), and plain ARMv8-A
   (about 40% slower). `HexCore` loads the one that `/proc/cpuinfo` allows. On
   a Snapdragon 8 Gen 2, an 8 s dictation transcribes in about 1.4 s.
@@ -162,7 +161,7 @@ channels use seconds since 2024-01-01 UTC as the Android version code.
 
 Both channels reject missing or empty notes, rerun lint and tests, build
 the native libraries and check each APK's signature and native architecture
-before tagging. Each release includes four architecture-specific APKs,
+before tagging. Each release includes two architecture-specific APKs,
 a universal release APK, a universal debug APK, `checksums-sha256.txt` and
 `release-metadata.json`. The metadata records the signing certificate
 digest, download URL, file size, checksum and changelog text. The

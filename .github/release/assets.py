@@ -1,4 +1,4 @@
-"""Verify the contents and signatures of all six APKs and prepare the GitHub release bundle."""
+"""Verify the contents and signatures of all four APKs and prepare the GitHub release bundle."""
 import hashlib
 import json
 import os
@@ -21,7 +21,7 @@ package = "hex.anlaki.dev"
 apks = Path("android/app/build/outputs/apk")
 tools = Path(env["ANDROID_HOME"]) / "build-tools/36.0.0"
 # ELF class and machine number. Check the binary itself as well as its path.
-architectures = {"arm64-v8a": (2, 183), "armeabi-v7a": (1, 40), "x86": (1, 3), "x86_64": (2, 62)}
+architectures = {"arm64-v8a": (2, 183), "x86_64": (2, 62)}
 out = Path("release-assets")
 out.mkdir()
 

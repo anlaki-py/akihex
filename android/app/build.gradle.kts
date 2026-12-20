@@ -21,7 +21,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            include("arm64-v8a", "x86_64")
             isUniversalApk = true
         }
     }
@@ -57,7 +57,7 @@ android {
 // libhexcore.so comes from ../core through cargo-ndk. Pass -PskipCore to
 // package whatever jniLibs already holds.
 val buildCore by tasks.registering(Exec::class) {
-    description = "Builds Hex's Rust core for all four Android ABIs"
+    description = "Builds Hex's Rust core for both 64-bit Android ABIs"
     workingDir = rootProject.projectDir
     commandLine("bash", rootProject.file("build-core.sh").absolutePath)
     onlyIf { !project.hasProperty("skipCore") }
