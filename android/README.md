@@ -10,11 +10,12 @@ App sources and resources live under `android/`. GitHub Actions handles builds a
 
 ## Install
 
-Requirements: an arm64 Android phone on Android 11 or later, about 1.5 GB
-free, and 2 GB of RAM to spare. Phones from 2021 on are fastest. Older ones
-work, more slowly.
+Hex requires Android 11 or later, about 1.5 GB of free storage and 2 GB of
+available RAM. Choose the APK for your device (`arm64-v8a`, `armeabi-v7a`,
+`x86` or `x86_64`). The universal APK includes all four. On 32-bit devices
+the speech model may exceed the available process address space.
 
-1. Download `hex-android-v<version>-arm64-v8a.apk` and open it. Allow your browser or
+1. Download `hex-android-v<version>-universal.apk` and open it. Allow your browser or
    file manager to install apps when Android asks.
 2. Open Hex and follow **Set up**: microphone, notifications, accessibility,
    battery, and the speech model (731 MB, use Wi-Fi).
@@ -45,7 +46,7 @@ work, more slowly.
 
 To check the APK's signature before installing, compare the SHA-256
 certificate digest published with the release against
-`apksigner verify --print-certs hex-android-v<version>-arm64-v8a.apk`.
+`apksigner verify --print-certs hex-android-v<version>-universal.apk`.
 
 ## What it reuses from Hex
 
@@ -89,8 +90,8 @@ android/
   clipboard. Older versions splice it into the field's text at the caret
   (`ACTION_SET_TEXT`). Anything that takes neither, or **Insert text ›
   Paste**, goes through the clipboard and `ACTION_PASTE`.
-- **CPU variants:** ggml picks its kernels at build time, so the core ships
-  twice: with dotprod and fp16 (most phones since 2018), and plain ARMv8-A
+- **CPU variants:** ARMv7 and x86 devices use their baseline library.
+  ARM64 ships two variants: with dotprod and fp16 (most phones since 2018), and plain ARMv8-A
   (about 40% slower). `HexCore` loads the one that `/proc/cpuinfo` allows. On
   a Snapdragon 8 Gen 2, an 8 s dictation transcribes in about 1.4 s.
 
@@ -129,7 +130,7 @@ Use [GitHub Actions](https://github.com/anlaki-py/hex/actions) for builds
 and tests. **CI** runs on Android and automation changes pushed to
 `master` or `beta`, on pull requests targeting either branch, and on manual
 dispatch. It runs Android lint, Android unit tests, Rust tests and the
-vocabulary sync self-test. Download `hex-debug-arm64-v8a` from a successful
+vocabulary sync self-test. Download `hex-debug-universal` from a successful
 CI run for a debug APK.
 
 ### Release setup
@@ -158,10 +159,15 @@ channels use seconds since 2024-01-01 UTC as the Android version code.
   `## [0.2.0] - 2026-12-20` before dispatch.
 
 Both channels reject missing or empty notes, rerun lint and tests, build
-the two native libraries and verify the signed ARM64 APK before tagging.
-Each release includes the APK, `checksums-sha256.txt` and
+the native libraries and check each APK's signature and native architecture
+before tagging. Each release includes four architecture-specific APKs,
+a universal release APK, a universal debug APK, `checksums-sha256.txt` and
 `release-metadata.json`. The metadata records the signing certificate
-digest, download URL, file size, checksum and changelog text. A failed
+digest, download URL, file size, checksum and changelog text. The
+`assets` list contains only release builds. The separate `debugAsset`
+uses Android debug signing and the package ID `app.hexforandroid.debug`.
+It installs alongside the release app. A new CI runner may use a different
+debug key, so uninstall the previous debug build if its signature differs. A failed
 release workflow opens a GitHub issue.
 
 ## Updating from upstream

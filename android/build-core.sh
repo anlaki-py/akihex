@@ -19,6 +19,11 @@ cd "$here/core"
 generate_bindings() {
     local manifest sysroot
     manifest=$(cargo metadata --locked --format-version 1 | jq -er '.packages[] | select(.name == "transcribe-cpp-sys") | .manifest_path')
+    if [[ "$abi" == armeabi-v7a ]]; then
+        # Upstream forces this kernel on after reading -D flags, but its
+        # half-precision loads are unavailable on baseline ARMv7.
+        sed -i 's/^set(GGML_LLAMAFILE ON CACHE BOOL "" FORCE)$/set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)/'             "${manifest%/*}/CMakeLists.txt"
+    fi
     sysroot="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
     BINDGEN_EXTRA_CLANG_ARGS="--target=$1 --sysroot=$sysroot" \
         cargo run --locked --manifest-path "$manifest" -p xtask -- bindgen
@@ -43,14 +48,14 @@ build_variant() {
 }
 
 # Avoid generating instructions specific to the CI host.
-x86_flags="-DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF -DGGML_SSE42=OFF -DGGML_BMI2=OFF"
+x86_flags="-DTRANSCRIBE_X86_CONSERVATIVE=ON"
 if (( $# == 0 )); then set -- arm64-v8a armeabi-v7a x86 x86_64; fi
 for abi in "$@"; do
     case "$abi" in
         arm64-v8a)
             build_variant "$abi" aarch64-linux-android base -DGGML_CPU_ARM_ARCH=armv8-a
             build_variant "$abi" aarch64-linux-android dotprod -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16 ;;
-        armeabi-v7a) build_variant "$abi" armv7-linux-androideabi base -DGGML_LLAMAFILE=OFF ;;
+        armeabi-v7a) build_variant "$abi" armv7-linux-androideabi base ;;
         x86) build_variant "$abi" i686-linux-android base "$x86_flags" ;;
         x86_64) build_variant "$abi" x86_64-linux-android base "$x86_flags" ;;
         *) echo "Unsupported Android ABI: $abi" >&2; exit 1 ;;
