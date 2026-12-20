@@ -22,7 +22,7 @@ generate_bindings() {
     if [[ "$abi" == armeabi-v7a ]]; then
         # Upstream forces this kernel on after reading -D flags, but its
         # half-precision loads are unavailable on baseline ARMv7.
-        sed -i 's/^set(GGML_LLAMAFILE ON CACHE BOOL "" FORCE)$/set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)/'             "${manifest%/*}/CMakeLists.txt"
+        sed -i 's/^set(GGML_LLAMAFILE ON CACHE BOOL "" FORCE)$/set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)/' "${manifest%/*}/CMakeLists.txt"
     fi
     sysroot="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
     BINDGEN_EXTRA_CLANG_ARGS="--target=$1 --sysroot=$sysroot" \

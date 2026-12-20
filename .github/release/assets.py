@@ -17,6 +17,7 @@ channel = env["RELEASE_CHANNEL"]
 notes = release_notes(channel, version)
 repository = f"{env['GITHUB_SERVER_URL']}/{env['GITHUB_REPOSITORY']}"
 changelog = f"{repository}/blob/{tag}/CHANGELOG.md"
+package = "hex.anlaki.dev"
 apks = Path("android/app/build/outputs/apk")
 tools = Path(env["ANDROID_HOME"]) / "build-tools/36.0.0"
 # ELF class and machine number. Check the binary itself as well as its path.
@@ -44,6 +45,10 @@ def verify_libraries(apk, abi):
 def prepare(abi, build_type):
     apk = apks / build_type / f"app-{abi}-{build_type}.apk"
     verify_libraries(apk, abi)
+    badging = subprocess.check_output([tools / "aapt", "dump", "badging", apk], text=True)
+    expected_id = package + (".debug" if build_type == "debug" else "")
+    if f"package: name='{expected_id}'" not in badging or ("application-debuggable" in badging) != (build_type == "debug"):
+        raise SystemExit(f"::error::Unexpected package ID or debug flag in {apk}")
     certs = subprocess.check_output([tools / "apksigner", "verify", "--print-certs", apk], text=True)
     digest = re.search(r"^Signer #1 certificate SHA-256 digest: ([a-fA-F0-9]{64})$", certs, re.MULTILINE)
     if not digest:
@@ -72,7 +77,7 @@ if len(certificates) != 1:
 debug, debug_certificate = prepare("universal", "debug")
 if debug_certificate in certificates:
     raise SystemExit("::error::Debug APK used the release signing key")
-debug["packageName"] = "app.hexforandroid.debug"
+debug["packageName"] = package + ".debug"
 debug["signingCertificate"] = {"sha256": debug_certificate}
 (out / "checksums-sha256.txt").write_text("".join(
     f"{asset['sha256']}  ./{asset['file']}\n" for asset in [*assets, debug]
@@ -80,7 +85,7 @@ debug["signingCertificate"] = {"sha256": debug_certificate}
 (out / "release-notes.md").write_text(f"{notes}\n\n[Full changelog]({changelog})\n")
 metadata = {
     "schemaVersion": 1,
-    "packageName": "app.hexforandroid",
+    "packageName": package,
     "developer": {"name": "anlaki", "url": "https://github.com/anlaki-py"},
     "versionName": version,
     "versionCode": int(env["VERSION_CODE"]),

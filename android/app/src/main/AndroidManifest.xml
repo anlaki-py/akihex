@@ -44,7 +44,7 @@
             android:exported="true"
             android:permission="android.permission.DUMP">
             <intent-filter>
-                <action android:name="app.hexforandroid.TEST_INSERT" />
+                <action android:name="hex.anlaki.dev.TEST_INSERT" />
             </intent-filter>
         </receiver>
 

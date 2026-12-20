@@ -1,4 +1,4 @@
-package app.hexforandroid
+package hex.anlaki.dev
 
 import android.app.Activity
 import android.content.Intent

@@ -10,6 +10,8 @@ App sources and resources live under `android/`. GitHub Actions handles builds a
 
 ## Install
 
+The release package is `hex.anlaki.dev`. It installs separately from beta 1.
+
 Hex requires Android 11 or later, about 1.5 GB of free storage and 2 GB of
 available RAM. Choose the APK for your device (`arm64-v8a`, `armeabi-v7a`,
 `x86` or `x86_64`). The universal APK includes all four. On 32-bit devices
@@ -165,7 +167,7 @@ a universal release APK, a universal debug APK, `checksums-sha256.txt` and
 `release-metadata.json`. The metadata records the signing certificate
 digest, download URL, file size, checksum and changelog text. The
 `assets` list contains only release builds. The separate `debugAsset`
-uses Android debug signing and the package ID `app.hexforandroid.debug`.
+uses Android debug signing and the package ID `hex.anlaki.dev.debug`.
 It installs alongside the release app. A new CI runner may use a different
 debug key, so uninstall the previous debug build if its signature differs. A failed
 release workflow opens a GitHub issue.

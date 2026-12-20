@@ -35,7 +35,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("HEX_VOCAB_SYNC_PORT", "47390"))
-PACKAGE = "app.hexforandroid"
+PACKAGE = "hex.anlaki.dev"
 KEYRING = ["service", "hex-vocab-sync", "key", "token"]
 LOCK = threading.Lock()
 DEADLINE = 0.0  # time.monotonic() by which the sync in progress (holding LOCK) must finish

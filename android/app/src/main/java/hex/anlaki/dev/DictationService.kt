@@ -1,4 +1,4 @@
-package app.hexforandroid
+package hex.anlaki.dev
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -114,8 +114,8 @@ class DictationService : Service() {
     companion object {
         private const val CHANNEL = "hex"
         private const val NOTIFICATION = 1
-        const val ACTION_OFF = "app.hexforandroid.OFF"
-        const val ACTION_PASTE_LAST = "app.hexforandroid.PASTE_LAST"
+        const val ACTION_OFF = "hex.anlaki.dev.OFF"
+        const val ACTION_PASTE_LAST = "hex.anlaki.dev.PASTE_LAST"
 
         @Volatile var running = false
             private set

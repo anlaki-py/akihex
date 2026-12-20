@@ -1,4 +1,4 @@
-package app.hexforandroid
+package hex.anlaki.dev
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -9,7 +9,7 @@ import android.content.Intent
  * dictation would, so insertion can be tested without speaking. Only callers
  * holding android.permission.DUMP (adb's shell) can send it:
  *
- *     adb shell "am broadcast -a app.hexforandroid.TEST_INSERT -n app.hexforandroid/.TestInsert --es text 'hello there'"
+ *     adb shell "am broadcast -a hex.anlaki.dev.TEST_INSERT -n hex.anlaki.dev/.TestInsert --es text 'hello there'"
  */
 class TestInsert : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

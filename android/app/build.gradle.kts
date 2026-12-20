@@ -5,12 +5,12 @@ plugins {
 val baseVersion = "0.2"
 
 android {
-    namespace = "app.hexforandroid"
+    namespace = "hex.anlaki.dev"
     compileSdk = 36
     ndkVersion = "30.0.16248370"
 
     defaultConfig {
-        applicationId = "app.hexforandroid"
+        applicationId = "hex.anlaki.dev"
         minSdk = 30
         targetSdk = 36
         versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 3

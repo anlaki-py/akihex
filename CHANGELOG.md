@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Hex now uses `hex.anlaki.dev`. This installs separately from beta 1. Run setup again and disable the old bubble before turning on the new one.
+
 ### Added
 
 - Choose a release APK for ARM64, ARMv7, x86 or x86_64. If unsure, download the universal release APK.

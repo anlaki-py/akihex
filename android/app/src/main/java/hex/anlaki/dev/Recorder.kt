@@ -1,4 +1,4 @@
-package app.hexforandroid
+package hex.anlaki.dev
 
 import android.annotation.SuppressLint
 import android.media.AudioFormat

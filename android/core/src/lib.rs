@@ -1,6 +1,6 @@
 //! Hex's speech engine and dictation text steps for the Android app.
 //!
-//! The JNI surface matches `app.hexforandroid.HexCore` in the app. Each
+//! The JNI surface matches `hex.anlaki.dev.HexCore` in the app. Each
 //! function throws `java.lang.RuntimeException` on failure instead of
 //! returning a sentinel, and a Rust panic becomes that exception too.
 
@@ -59,7 +59,7 @@ unsafe fn engine<'a>(handle: jlong) -> Result<&'a Engine, String> {
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_app_hexforandroid_HexCore_nativeLoad<'l>(
+pub extern "system" fn Java_hex_anlaki_dev_HexCore_nativeLoad<'l>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
     path: JString<'l>,
@@ -73,7 +73,7 @@ pub extern "system" fn Java_app_hexforandroid_HexCore_nativeLoad<'l>(
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_app_hexforandroid_HexCore_nativeFree<'l>(
+pub extern "system" fn Java_hex_anlaki_dev_HexCore_nativeFree<'l>(
     _env: JNIEnv<'l>,
     _class: JClass<'l>,
     handle: jlong,
@@ -85,7 +85,7 @@ pub extern "system" fn Java_app_hexforandroid_HexCore_nativeFree<'l>(
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_app_hexforandroid_HexCore_nativeDescribe<'l>(
+pub extern "system" fn Java_hex_anlaki_dev_HexCore_nativeDescribe<'l>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
     handle: jlong,
@@ -98,7 +98,7 @@ pub extern "system" fn Java_app_hexforandroid_HexCore_nativeDescribe<'l>(
 
 /// Returns the run report as JSON: `{"text", "audio_ms", "inference_ms"}`.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_app_hexforandroid_HexCore_nativeTranscribe<'l>(
+pub extern "system" fn Java_hex_anlaki_dev_HexCore_nativeTranscribe<'l>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
     handle: jlong,
@@ -118,7 +118,7 @@ pub extern "system" fn Java_app_hexforandroid_HexCore_nativeTranscribe<'l>(
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_app_hexforandroid_HexCore_nativeProcess<'l>(
+pub extern "system" fn Java_hex_anlaki_dev_HexCore_nativeProcess<'l>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
     transcript: JString<'l>,
