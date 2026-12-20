@@ -64,10 +64,14 @@ pub extern "system" fn Java_hex_anlaki_dev_HexCore_nativeLoad<'l>(
     _class: JClass<'l>,
     path: JString<'l>,
     threads: jint,
+    check_session: jni::sys::jboolean,
 ) -> jlong {
     guarded(&mut env, 0, |env| {
         let path = string(env, &path)?;
         let engine = Engine::load(&path, threads)?;
+        if check_session != 0 {
+            engine.check_session()?;
+        }
         Ok(Box::into_raw(Box::new(engine)) as jlong)
     })
 }

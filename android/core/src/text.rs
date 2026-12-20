@@ -1,6 +1,6 @@
 //! The text steps a dictation goes through after transcription, in the order
 //! Hex's desktop `prepare_transcript` uses: spoken formatting, spoken symbols,
-//! filler words, then text replacements. Optional lowercasing runs last.
+//! filler words, then text replacements. Optional case and punctuation changes run last.
 
 use serde::Deserialize;
 
@@ -20,6 +20,7 @@ pub struct TextSteps {
     pub language: String,
     pub replacements: Vec<TextReplacement>,
     pub lowercase_output: bool,
+    pub remove_final_period: bool,
 }
 
 pub fn process(transcript: &str, steps: &TextSteps) -> String {
@@ -39,6 +40,12 @@ pub fn process(transcript: &str, steps: &TextSteps) -> String {
     if steps.lowercase_output {
         text = text.to_lowercase();
     }
+    if steps.remove_final_period {
+        let end = text.trim_end().trim_end_matches(['"', '’', '”', '\'', ')', ']', '}']);
+        if end.ends_with('.') && !end.ends_with("..") {
+            text.remove(end.len() - 1);
+        }
+    }
     text
 }
 
@@ -52,6 +59,7 @@ mod tests {
             spoken_symbols: true,
             filler_words: true,
             lowercase_output: true,
+            remove_final_period: false,
             language: "en".into(),
             replacements: vec![TextReplacement {
                 matched_phrase: "hex droid".into(),
@@ -64,6 +72,21 @@ mod tests {
     fn off_by_default_leaves_text_alone() {
         let text = "Um, new line hashtag HEX Droid";
         assert_eq!(process(text, &TextSteps::default()), text);
+    }
+
+    #[test]
+    fn removes_only_a_final_period_when_enabled() {
+        let steps: TextSteps = serde_json::from_str(r#"{"remove_final_period":true}"#).unwrap();
+        assert_eq!(process("One. Two.", &steps), "One. Two");
+        assert_eq!(process("“Café.”\n", &steps), "“Café”\n");
+        for text in ["", "Wait...", "Really?", "Yes!", "3.14", "No change"] {
+            assert_eq!(process(text, &steps), text);
+        }
+        assert_eq!(process("Keep.", &TextSteps::default()), "Keep.");
+        let mut rules = all_on();
+        rules.remove_final_period = true;
+        rules.replacements[0].output = "Done.".into();
+        assert_eq!(process("hex droid", &rules), "done");
     }
 
     #[test]

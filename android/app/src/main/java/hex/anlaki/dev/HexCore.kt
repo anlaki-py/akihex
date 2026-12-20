@@ -22,7 +22,7 @@ object HexCore {
         System.loadLibrary("hexcore_$variant")
     }
 
-    @JvmStatic private external fun nativeLoad(path: String, threads: Int): Long
+    @JvmStatic private external fun nativeLoad(path: String, threads: Int, checkSession: Boolean): Long
     @JvmStatic private external fun nativeFree(handle: Long)
     @JvmStatic private external fun nativeDescribe(handle: Long): String
     @JvmStatic private external fun nativeTranscribe(handle: Long, pcm: FloatArray, settingsJson: String): String
@@ -46,7 +46,8 @@ object HexCore {
         }
     }
 
-    fun load(path: String, threads: Int): Engine = Engine(nativeLoad(path, threads))
+    fun load(path: String, threads: Int, checkSession: Boolean = false): Engine =
+        Engine(nativeLoad(path, threads, checkSession))
 
     /** Spoken formatting, spoken symbols, filler removal, replacements and optional lowercase output. */
     fun process(transcript: String, steps: JSONObject): String = nativeProcess(transcript, steps.toString())

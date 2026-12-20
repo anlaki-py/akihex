@@ -8,6 +8,8 @@
 
 ### Added
 
+- Import a compatible GGUF speech model during setup or download the recommended model. Switch models under **Dictation › Speech model**.
+- Turn on **Remove final period** under **Dictation › Clean-up** to skip the trailing period.
 - Long-press the akiHex icon and tap **akiHex Dictate** to start dictation on supported launchers.
 
 ## [0.2.0] - 2026-12-20

@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use transcribe_cpp::{
-    Feature, Model, ParakeetVocabularyOptions, RunExtension, RunOptions, SessionOptions,
+    Feature, Model, ParakeetVocabularyOptions, Role, RunExtension, RunOptions, SessionOptions,
 };
 
 /// Hex's limit on terms sent to Parakeet's vocabulary rescoring.
@@ -47,7 +47,18 @@ pub struct Engine {
 impl Engine {
     pub fn load(path: &str, threads: i32) -> Result<Self, String> {
         let model = Model::load(path).map_err(|e| format!("load {path}: {e}"))?;
+        if !model.roles().contains(Role::Asr) {
+            return Err("This model does not support speech transcription".into());
+        }
         Ok(Self { model, threads })
+    }
+
+    /// Check that this device can open a transcription session before selecting a model.
+    pub fn check_session(&self) -> Result<(), String> {
+        self.model
+            .session_with(&SessionOptions { n_threads: self.threads, ..Default::default() })
+            .map(|_| ())
+            .map_err(|e| format!("session: {e}"))
     }
 
     pub fn describe(&self) -> String {
@@ -109,5 +120,37 @@ impl Engine {
             sounds_like,
         }));
         options
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_non_speech_gguf() {
+        // A GGUF v3 with one architecture field and one scalar F32 tensor.
+        fn string(bytes: &mut Vec<u8>, value: &str) {
+            bytes.extend((value.len() as u64).to_le_bytes());
+            bytes.extend(value.as_bytes());
+        }
+        let mut bytes = b"GGUF".to_vec();
+        bytes.extend(3u32.to_le_bytes());
+        bytes.extend(1u64.to_le_bytes());
+        bytes.extend(1u64.to_le_bytes());
+        string(&mut bytes, "general.architecture");
+        bytes.extend(8u32.to_le_bytes());
+        string(&mut bytes, "deepseek2");
+        string(&mut bytes, "weight");
+        bytes.extend(1u32.to_le_bytes());
+        bytes.extend(1u64.to_le_bytes());
+        bytes.extend(0u32.to_le_bytes());
+        bytes.extend(0u64.to_le_bytes());
+        bytes.resize(bytes.len().next_multiple_of(32) + 32, 0);
+        let path = std::env::temp_dir().join(format!("akihex-{}-unsupported.gguf", std::process::id()));
+        std::fs::write(&path, bytes).unwrap();
+        let result = Engine::load(path.to_str().unwrap(), 1);
+        std::fs::remove_file(path).unwrap();
+        assert!(result.is_err());
     }
 }

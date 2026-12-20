@@ -17,7 +17,7 @@ Intel and AMD devices. The universal APK includes both.
 
 1. Download `hex-android-v<version>-universal.apk` and open it. Allow your browser or
    file manager to install apps when Android asks.
-2. Open akiHex, allow microphone access and download the speech model (731 MB).
+2. Open akiHex, allow microphone access and choose **Speech model**. Download Parakeet Unified English (731 MB) or select **Import model** to use a local `.gguf` file.
 3. Tap the regular akiHex app icon to start recording. Pause to finish, tap the bubble to finish early
    or hold it to cancel. Tap **Settings** below the bubble to discard the
    current recording and open preferences.
@@ -86,13 +86,23 @@ A reboot, update or service restart never starts a recording. Android or
 device-specific battery settings may delay recovery. After a force-stop,
 open akiHex again.
 
+**Speech models**
+
+Open **Dictation › Speech model** to import, activate or delete models. Importing
+copies a model into app storage and selects it after the speech engine opens a
+transcription session. Switch to another model before deleting an inactive copy.
+The file you picked stays intact. Use trusted [transcribe.cpp speech models](https://github.com/anomalyco/transcribe.cpp/tree/bcb639faa4c74a2300ba19e30360cb2355b1663a/docs/models).
+A GGUF extension alone does not indicate compatibility. Storage, memory,
+language handling and vocabulary support vary by model. Imported models use
+the engine's default language selection. English clean-up rules still apply.
+
 **Customising:**
 
 - **Bubble:** Shape and Size set the bubble's look (circle, square, hexagon,
   or desktop Hex's pill). Preview plays it without recording.
 - **Dictation › Clean-up:** spoken formatting and filler-word removal are on
   by default; spoken symbols ("hashtag" → #) and word replacements are there
-  to turn on.
+  to turn on. Enable **Remove final period** to drop a single ending period while keeping other punctuation and ellipses.
 - **Advanced:** desktop Hex's seven sound sets (off by default), how text is
   inserted, audio ducking, CPU threads, and the optional desktop sync.
 

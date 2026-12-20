@@ -46,6 +46,7 @@ object Dictation {
     private val listeners = mutableSetOf<(State) -> Unit>()
     private lateinit var app: Context
     @Volatile private var engine: HexCore.Engine? = null
+    private var changingModel = false
     private var recorder: Recorder? = null
     private var autoStop: AutoStop? = null
 
@@ -107,10 +108,10 @@ object Dictation {
         val threads = Settings(app).threadCount()
         worker.execute {
             try {
-                if (!ModelStore.isPresent(app)) error("Download the speech model first")
-                if (!ModelStore.isVerified(app) && !ModelStore.verify(app)) error("The model file is damaged. Download it again")
+                val model = ModelStore.active(app)
+                check(model.file.isFile && model.verify()) { "Choose a valid speech model in Settings" }
                 engine?.close()
-                val loaded = HexCore.load(ModelStore.file(app).absolutePath, threads)
+                val loaded = HexCore.load(model.file.absolutePath, threads)
                 engine = loaded
                 val description = loaded.describe()
                 Log.i(TAG, "engine ready: $description")
@@ -122,6 +123,55 @@ object Dictation {
                     cancel()
                     update(mine) { copy(phase = Phase.Off, message = e.message ?: e.toString()) }
                 }
+            }
+        }
+    }
+
+    /** Serialize switches with arm/disarm. Only commit after a real speech session opens. */
+    fun selectModel(candidate: ModelStore.Candidate, done: (String?) -> Unit) {
+        if (changingModel || previewing || (armed && state.phase != Phase.Ready)) {
+            done("Finish dictating or loading before switching models")
+            return
+        }
+        changingModel = true
+        val mine = session
+        val keepLoaded = armed
+        if (keepLoaded) update { copy(phase = Phase.Loading, message = null) }
+        worker.execute {
+            val previous = ModelStore.active(app)
+            val threads = Settings(app).threadCount()
+            var next: HexCore.Engine? = null
+            var failure: String? = null
+            try {
+                val model = candidate.model
+                check(candidate.staged != null || model.verify()) { "Model checksum mismatch" }
+                engine?.close()
+                engine = null
+                val file = candidate.staged ?: model.file
+                next = HexCore.load(file.absolutePath, threads, checkSession = true)
+                candidate.select(app)
+                if (keepLoaded) {
+                    engine = next
+                    next = null
+                }
+            } catch (e: Throwable) {
+                Log.w(TAG, "Model selection failed", e)
+                failure = "Couldn't open this speech model. Check compatibility, file integrity and available memory."
+                next?.close()
+                if (keepLoaded && engine == null) {
+                    engine = runCatching { HexCore.load(previous.file.absolutePath, threads) }.getOrNull()
+                }
+            } finally {
+                next?.close()
+            }
+            val description = engine?.describe()
+            main.post {
+                changingModel = false
+                update(mine) {
+                    State(phase = if (description == null) Phase.Off else Phase.Ready,
+                        engine = description, message = failure)
+                }
+                done(failure)
             }
         }
     }
@@ -141,7 +191,7 @@ object Dictation {
 
     /** Starts recording; speech captured while the model loads waits for it. Returns false if Hex can't record now. */
     fun start(deliver: (String) -> Unit = { Delivery.deliver(app, it) }): Boolean {
-        if (!armed || recorder != null || previewing || state.phase == Phase.Transcribing) return false
+        if (changingModel || !armed || recorder != null || previewing || state.phase == Phase.Transcribing) return false
         if (!micAllowed()) {
             update { copy(message = "akiHex needs the microphone permission") }
             return false
@@ -255,7 +305,7 @@ object Dictation {
      * The settings page's Preview, like desktop Hex's HUD Lab.
      */
     fun preview() {
-        if (recording || previewing || state.phase == Phase.Transcribing) return
+        if (changingModel || recording || previewing || state.phase == Phase.Transcribing) return
         previewing = true
         val before = state.phase
         val started = SystemClock.uptimeMillis()

@@ -5,7 +5,7 @@ This project is a fork of [monkey-w1n5t0n/hex-for-android](https://github.com/mo
 
 Tap the akiHex app icon to dictate. Tap Settings below the bubble to open preferences.
 akiHex copies text to the clipboard or inserts it with Accessibility enabled.
-Speech recognition runs on the phone after a one-time model download.
+Speech recognition runs on the phone with a downloaded or imported speech model.
 
 - [Download an APK](https://github.com/anlaki-py/akihex/releases)
 - [Install, use and build akiHex](android/README.md)

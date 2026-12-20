@@ -59,8 +59,7 @@ class SettingsActivity : Activity() {
     private lateinit var advanced: View
     private lateinit var advancedChevron: ImageView
     private lateinit var footer: TextView
-    private var downloading: String? = null
-    private var downloadProgress = 0
+    private val modelListener: () -> Unit = { refresh() }
     /** The user went to the accessibility settings once; if Hex is still off there, Android may have greyed it out. */
     private var askedAccessibility = false
     private var stageWidth: ValueAnimator? = null
@@ -110,6 +109,7 @@ class SettingsActivity : Activity() {
         super.onResume()
         shown = null
         Dictation.listen(listener)
+        ModelTasks.listen(modelListener)
         Vocabulary.listen(vocabularyListener)
         Vocabulary.sync(this, minGapMs = 30_000)
         refresh()
@@ -132,6 +132,7 @@ class SettingsActivity : Activity() {
 
     override fun onPause() {
         Dictation.unlisten(listener)
+        ModelTasks.unlisten(modelListener)
         Vocabulary.unlisten(vocabularyListener)
         super.onPause()
     }
@@ -220,6 +221,7 @@ class SettingsActivity : Activity() {
         root.addView(ui.section("Dictation"))
         val vocabulary = ui.sheetValue("")
         vocabularyValue = vocabulary.getChildAt(0) as TextView
+        modelRow = ui.row("Speech model", "", R.drawable.hex_icon_wave, trailing = chevron()) { modelSheet() }
         cleanupRow = ui.row("Clean-up", "", R.drawable.hex_icon_sparkles, trailing = chevron()) { cleanupSheet() }
         root.addView(ui.card().apply {
             val pause = ui.segmented(
@@ -234,6 +236,7 @@ class SettingsActivity : Activity() {
                     pauseRow.visibility = if (it) View.VISIBLE else View.GONE
                 }))
             row(pauseRow)
+            row(modelRow)
             row(ui.row("Vocabulary", icon = R.drawable.hex_icon_book, trailing = vocabulary) { vocabularySheet() })
             row(cleanupRow)
             row(ui.row("Practice", "Try the bubble without leaving akiHex", R.drawable.hex_icon_mic, trailing = chevron()) { practiceSheet() })
@@ -256,12 +259,10 @@ class SettingsActivity : Activity() {
             addView(advancedChevron)
             setOnClickListener { toggleAdvanced() }
         })
-        modelRow = ui.row("Speech model", "Parakeet Unified English", R.drawable.hex_icon_wave, trailing = chevron()) { modelSheet() }
         soundsRow = ui.row("Sounds", "", R.drawable.hex_icon_speaker, trailing = chevron()) { soundsSheet() }
         syncRow = ui.row("Desktop sync", "", R.drawable.hex_icon_refresh, trailing = chevron()) { syncSheet() }
         advanced = ui.card().apply {
             visibility = View.GONE
-            row(modelRow)
             row(soundsRow)
             row(ui.row("Insert text", "Paste uses the clipboard", R.drawable.hex_icon_paste, below = ui.segmented(
                 listOf("auto" to "Type", "paste" to "Paste"), settings.insertMode,
@@ -365,11 +366,7 @@ class SettingsActivity : Activity() {
             else -> "$terms terms"
         }
         cleanupRow.describe(cleanupSummary())
-        modelRow.describe(when {
-            downloading != null -> "$downloading $downloadProgress%"
-            ModelStore.isPresent(this) -> "Parakeet Unified English"
-            else -> "Not downloaded"
-        })
+        modelRow.describe(ModelTasks.status ?: if (ModelStore.isVerified(this)) ModelStore.active(this).name else "Choose a model")
 
         soundsRow.describe(if (settings.sounds) Sounds.Set.of(settings.soundSet).label else "Off")
         syncRow.describe(if (Vocabulary.paired(this)) Vocabulary.status(this) else "Off")
@@ -388,6 +385,7 @@ class SettingsActivity : Activity() {
             "Symbols".takeIf { settings.spokenSymbols },
             "Fillers".takeIf { settings.fillerWords },
             settings.replacements().size.takeIf { it > 0 }?.let { if (it == 1) "1 replacement" else "$it replacements" },
+            "No final period".takeIf { settings.removeFinalPeriod },
             "Lowercase".takeIf { settings.lowercaseOutput },
         )
         return if (on.isEmpty()) "Off" else on.joinToString(" · ")
@@ -515,10 +513,10 @@ class SettingsActivity : Activity() {
                         .onFailure { openAppInfo() }
                 }) else null,
             SetupStep("Speech model",
-                if (downloading != null) "$downloading $downloadProgress%" else "Parakeet Unified English · 731 MB",
-                R.drawable.hex_icon_wave, if (ModelStore.isPresent(this)) "Verify" else "Download",
+                ModelTasks.status ?: "Download Parakeet English or import a GGUF speech model",
+                R.drawable.hex_icon_wave, "Choose",
                 { ModelStore.isVerified(this) },
-                { fetchModel() }),
+                { modelSheet() }),
         )
     }
 
@@ -533,33 +531,23 @@ class SettingsActivity : Activity() {
         return enabled.split(':').any { ComponentName.unflattenFromString(it) == name }
     }
 
-    private fun fetchModel() {
-        if (downloading != null) return
-        val verifyOnly = ModelStore.isPresent(this)
-        downloading = if (verifyOnly) "Verifying" else "Downloading"
-        downloadProgress = 0
-        refresh()
-        thread(name = "hex-model") {
-            val result = runCatching {
-                if (verifyOnly) {
-                    ModelStore.verify(this) { f -> progress((f * 100).toInt()) }
-                } else {
-                    ModelStore.download(this) { have, total -> progress((have * 100 / total).toInt()) }
-                }
-            }
-            runOnUiThread {
-                downloading = null
-                result.onFailure { toast("Model: ${it.message}") }
-                result.onSuccess { ok -> if (!ok) toast("The model's checksum is wrong. Download it again") }
-                refresh()
-            }
+    private val importRequest = 10
+
+    private fun pickModel() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
         }
+        runCatching { startActivityForResult(intent, importRequest) }
+            .onFailure { toast("Couldn't open the file picker") }
     }
 
-    private fun progress(percent: Int) {
-        if (percent == downloadProgress) return
-        downloadProgress = percent
-        runOnUiThread { refresh() }
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != importRequest || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val app = applicationContext
+        ModelTasks.start(app, "Importing") { progress -> ModelStore.prepareImport(app, uri, progress) }
     }
 
     // --- Sheets ---------------------------------------------------------------
@@ -627,7 +615,7 @@ class SettingsActivity : Activity() {
 
     private fun cleanupSheet() {
         val sheet = Sheet(this, ui, "Clean-up", listOf("Runs on every dictation, top to bottom"))
-        val tryInput = ui.field("Um, open code shipped the akiHex app today hashtag launch")
+        val tryInput = ui.field("Um, open code shipped the akiHex app today hashtag launch.")
         val tryResult = ui.text("", 15f, ui.medium)
         val update = { preview(tryInput, tryResult) }
         val replaceRow = ui.row("Replace words", replacementSummary(), step = 4, trailing = chevron())
@@ -653,6 +641,10 @@ class SettingsActivity : Activity() {
             row(replaceRow)
             row(ui.row("Lowercase output", "Includes names and replacements", step = 5, trailing = ui.switch(settings.lowercaseOutput) {
                 settings.lowercaseOutput = it
+                update()
+            }))
+            row(ui.row("Remove final period", "Keep other punctuation and ellipses", step = 6, trailing = ui.switch(settings.removeFinalPeriod) {
+                settings.removeFinalPeriod = it
                 update()
             }))
             row(ui.vertical {
@@ -804,25 +796,65 @@ class SettingsActivity : Activity() {
     }
 
     private fun modelSheet() {
-        val sheet = Sheet(this, ui, "Speech model", listOf("Parakeet Unified English, desktop Hex's English model, running on this phone"))
+        ModelTasks.status?.let { toast(it); return }
+        val app = applicationContext
+        val sheet = Sheet(this, ui, "Speech model", listOf(
+            "Import a trusted transcribe.cpp GGUF speech model. A copy stays on this phone.",
+        ))
         val card = ui.card()
-        val state = Dictation.state
-        val file = when {
-            ModelStore.isVerified(this) -> "731 MB · verified"
-            ModelStore.isPresent(this) -> "731 MB · not verified"
-            else -> "Not downloaded"
+        val active = ModelStore.active(this).digest
+        val models = listOf(ModelStore.recommended(this)) + ModelStore.installed(this)
+        for (model in models) {
+            val selected = model.digest == active && model.verified()
+            val size = if (model.file.isFile) model.file.length() / 1_000_000 else 731L
+            val detail = listOfNotNull(
+                "Active".takeIf { selected },
+                if (model.recommended) "Recommended" else model.digest.take(8),
+                "$size MB",
+            ).joinToString(" · ")
+            val action = when {
+                !model.file.isFile -> "Download"
+                !model.verified() && model.recommended -> "Verify or download"
+                else -> "Activate"
+            }
+            val buttons = if (selected) null else ui.horizontal {
+                addView(ui.button(action) {
+                    sheet.dismiss()
+                    ModelTasks.start(app, if (action == "Download") "Downloading" else "Checking model") { progress ->
+                        if (model.recommended) ModelStore.prepareDefault(app, progress) else ModelStore.Candidate(model)
+                    }
+                })
+                if (model.file.isFile && model.digest != active) {
+                    addView(ui.button("Delete") { confirmDeleteModel(sheet, model) })
+                }
+            }
+            card.row(ui.row(model.name, detail, below = buttons))
         }
-        card.row(ui.row("File", file, R.drawable.hex_icon_folder))
+        val state = Dictation.state
         card.row(ui.row("Engine", state.engine ?: "Loads when akiHex turns on", R.drawable.hex_icon_terminal))
         state.last?.let {
             card.row(ui.row("Last dictation", "%.1f s of audio in %.2f s".format(it.audioMs / 1000f, it.inferenceMs / 1000f), R.drawable.hex_icon_timer))
         }
         sheet.body.addView(card)
         sheet.actions(
-            listOf(ui.button(if (ModelStore.isPresent(this)) "Verify" else "Download") { sheet.dismiss(); fetchModel() }),
+            listOf(ui.button("Import model") { sheet.dismiss(); pickModel() }),
             listOf(ui.button("Done") { sheet.dismiss() }),
         )
         sheet.show()
+    }
+
+    private fun confirmDeleteModel(sheet: Sheet, model: SpeechModel) {
+        val confirm = Sheet(this, ui, "Delete model?", listOf("Remove ${model.name} from akiHex? The original file is unaffected."))
+        confirm.actions(listOf(ui.button("Cancel") { confirm.dismiss() }), listOf(ui.button("Delete") {
+            confirm.dismiss()
+            sheet.dismiss()
+            if (ModelTasks.status == null) {
+                runCatching { ModelStore.remove(this, model) }.onFailure { toast("Couldn't delete the model") }
+                refresh()
+                modelSheet()
+            }
+        }))
+        confirm.show()
     }
 
     private fun vocabularySheet() {

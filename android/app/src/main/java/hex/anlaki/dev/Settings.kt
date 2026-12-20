@@ -46,6 +46,7 @@ class Settings(context: Context) {
     var spokenSymbols by bool("spoken_symbols", false)
     var fillerWords by bool("filler_words", true)
     var lowercaseOutput by bool("lowercase_output", false)
+    var removeFinalPeriod by bool("remove_final_period", false)
     /** Desktop Hex's feedback sounds; off by default. */
     var sounds by bool("sounds", false)
     var soundSet by string("sound_set", Sounds.Set.Classic.id)
@@ -71,7 +72,7 @@ class Settings(context: Context) {
     fun threadCount() = if (threads > 0) threads else autoThreads()
 
     fun runSettings(): JSONObject = JSONObject().apply {
-        put("language", "en")
+        if (ModelStore.active(app).recommended) put("language", "en")
         val terms = Vocabulary.entries(app)
         if (vocabularyBiasing && terms.isNotEmpty()) {
             put("vocabulary", JSONArray(terms.map { it.toJson() }))
@@ -91,6 +92,7 @@ class Settings(context: Context) {
         put("spoken_symbols", spokenSymbols)
         put("filler_words", fillerWords)
         put("lowercase_output", lowercaseOutput)
+        put("remove_final_period", removeFinalPeriod)
         put("language", "en")
         put("replacements", JSONArray(replacements().map { (phrase, output) -> JSONObject().put("matched_phrase", phrase).put("output", output) }))
     }
