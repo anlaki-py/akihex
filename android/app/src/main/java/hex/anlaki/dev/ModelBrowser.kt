@@ -1,7 +1,6 @@
 package hex.anlaki.dev
 
 import android.app.Activity
-import android.view.View
 import android.widget.LinearLayout
 import java.io.File
 import kotlin.concurrent.thread

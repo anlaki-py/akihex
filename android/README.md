@@ -99,7 +99,7 @@ Install only trusted, single-file speech GGUFs. A header match identifies an
 engine architecture. It cannot predict memory use, accuracy or language quality.
 Downloads use a fixed revision and check the Hub SHA-256 when available. Tap
 the speech model row during a download to cancel. To resume after interruption,
-choose the same file again. Keep the app open during large transfers. After
+choose **Resume** in the speech model picker for the latest checksummed file or select the same file again. Keep the app open during large transfers. After
 the engine opens a session, choose **Activate** for a newly installed Hub model.
 Installed models work offline.
 

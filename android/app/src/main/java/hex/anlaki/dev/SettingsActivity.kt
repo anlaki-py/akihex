@@ -812,7 +812,17 @@ class SettingsActivity : Activity() {
         val card = ui.card()
         card.row(ui.row("Discover models", "Search public speech models on Hugging Face", R.drawable.hex_icon_wave,
             trailing = chevron()) { sheet.dismiss(); ModelBrowser(this, ui).show() })
-        val active = ModelStore.active(this).digest
+        ModelStore.pending(this)?.let { file ->
+            card.row(ui.row("Interrupted download", file.id + " · " + file.path, below = ui.horizontal {
+                addView(ui.button("Resume") { sheet.dismiss(); ModelTasks.download(app, file) })
+                addView(ui.button("Discard") {
+                    sheet.dismiss()
+                    ModelStore.discard(app, file)
+                    modelSheet()
+                })
+            }))
+        }
+        val active = ModelStore.selectedDigest(this)
         val models = listOf(ModelStore.recommended(this)) + ModelStore.installed(this)
         for (model in models) {
             val selected = model.digest == active && model.verified()
@@ -831,7 +841,7 @@ class SettingsActivity : Activity() {
             val buttons = if (selected) null else ui.horizontal {
                 addView(ui.button(action) {
                     sheet.dismiss()
-                    if (model.recommended && !model.verified()) ModelTasks.download(app, ModelStore.builtin)
+                    if (model.recommended && !model.verified()) ModelTasks.download(app, ModelStore.builtin, activate = true)
                     else ModelTasks.start(app, "Checking model") { ModelStore.Candidate(model) }
                 })
                 if (model.file.isFile && model.digest != active) {

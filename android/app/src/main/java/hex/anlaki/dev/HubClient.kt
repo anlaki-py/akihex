@@ -91,6 +91,7 @@ internal class HubClient(private val cache: File) {
     }
 
     fun page(url: String): HubPage {
+        ensureActive()
         require(url.startsWith("$HUB/api/models"))
         val file = File(cache, url.key())
         val cached = runCatching {

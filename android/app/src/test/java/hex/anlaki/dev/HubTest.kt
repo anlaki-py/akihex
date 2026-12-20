@@ -69,6 +69,28 @@ class HubTest {
         assertTrue(search.notice.contains("Incomplete"))
     }
 
+    @Test fun cancellationAndRateLimitsStopRequests() {
+        val client = HubClient(java.io.File("unused"))
+        client.cancel()
+        assertThrows(InterruptedException::class.java) { client.page("$HUB/api/models") }
+        var calls = 0
+        val search = Search("", "", starterModels)
+        search.load { calls++; throw HubError(429, "Slow down") }
+        assertEquals(1, calls)
+        assertTrue(search.notice.contains("Slow down"))
+        assertTrue(search.results().any { it.id == ModelStore.builtin.id })
+    }
+
+    @Test fun invalidJsonAndMissingSize() {
+        val search = Search("random", "", emptyList())
+        search.load { HubPage("invalid") }
+        assertTrue(search.notice.contains("Incomplete"))
+        val file = treeFile(JSONObject("""{"type":"file","path":"models/a b.GGUF","oid":"unused"}"""), id, sha)!!
+        assertNull(file.size)
+        assertNull(file.hash)
+        assertTrue(file.url.endsWith("models/a%20b.GGUF"))
+    }
+
     @Test fun rangesAndLimits() {
         assertEquals(10L, transferLength(200, null, 5, 10, 10))
         assertEquals(5L, transferLength(206, "bytes 5-9/10", 5, 10, 5))

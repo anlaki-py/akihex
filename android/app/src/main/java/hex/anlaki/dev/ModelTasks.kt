@@ -25,12 +25,12 @@ object ModelTasks {
     val canCancel get() = transfer != null
     fun cancel() { transfer?.cancel() }
 
-    internal fun download(context: Context, file: Artifact) {
+    internal fun download(context: Context, file: Artifact, activate: Boolean = false) {
         if (status != null) return
         val app = context.applicationContext
         val client = HubClient(java.io.File(app.cacheDir, "hub"))
         transfer = client
-        start(app, "Downloading") { ModelStore.prepareDownload(app, client, file, it) }
+        start(app, "Downloading") { ModelStore.prepareDownload(app, client, file, activate, it) }
     }
 
     fun start(context: Context, action: String, prepare: ((Int) -> Unit) -> ModelStore.Candidate) {

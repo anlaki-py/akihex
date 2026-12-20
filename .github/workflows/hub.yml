@@ -43,7 +43,7 @@ jobs:
           AKIHEX_HUB_TEST: '1'
         run: ./gradlew testDebugUnitTest -PskipCore --tests '*HubLiveTest' --no-daemon
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
-        if: failure()
+        if: always()
         with:
           name: hub-client-results
           path: android/app/build/test-results/testDebugUnitTest/*.xml

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.File
+import org.json.JSONObject
 
 
 /**
@@ -41,18 +42,25 @@ object ModelStore {
 
     fun active(context: Context): SpeechModel {
         val hash = prefs(context).getString("active", null)
-        return if (hash == null || hash == SHA256) recommended(context) else imported(context, hash)
+        return if (hash.isNullOrEmpty() || hash == SHA256) recommended(context) else imported(context, hash)
     }
 
     fun installed(context: Context) = imports(context).listFiles().orEmpty()
         .filter { it.name.matches(Regex("[0-9a-f]{64}[.]gguf")) && it.nameWithoutExtension != SHA256 }
         .map { imported(context, it.nameWithoutExtension) }.sortedBy { it.name }
 
-    fun isPresent(context: Context) = active(context).let { it.file.isFile && (!it.recommended || it.file.length() == BYTES) }
-    fun isVerified(context: Context) = active(context).verified()
+    // Before model selection existed, a verified built-in file implied selection.
+    // An explicit empty preference distinguishes a first Hub install from that legacy case.
+    fun selectedDigest(context: Context): String? {
+        val saved = prefs(context).getString("active", null)
+        return if (saved == null) SHA256 else saved.ifEmpty { null }
+    }
+
+    fun isPresent(context: Context) = selectedDigest(context) != null && active(context).let { it.file.isFile && (!it.recommended || it.file.length() == BYTES) }
+    fun isVerified(context: Context) = selectedDigest(context) != null && active(context).verified()
 
     fun remove(context: Context, model: SpeechModel) {
-        check(active(context).digest != model.digest || !model.verified()) { "Select another model first" }
+        check(selectedDigest(context) != model.digest || !model.verified()) { "Select another model first" }
         model.delete()
         prefs(context).edit().remove(model.digest).remove("source:" + model.digest).apply()
     }
@@ -62,6 +70,7 @@ object ModelStore {
     /** Keep new bytes out of the library until the engine has opened a speech session. */
     class Candidate(val model: SpeechModel, val staged: File? = null, val source: String? = null, val activate: Boolean = true) {
         fun select(context: Context) {
+            val firstInstall = !activate && !isVerified(context)
             if (staged != null) {
                 check(staged.renameTo(model.file)) { "Couldn't save the imported model" }
                 model.markVerified()
@@ -69,6 +78,7 @@ object ModelStore {
             val edit = prefs(context).edit().putString(model.digest, model.name)
             if (source != null) edit.putString("source:" + model.digest, source)
             if (activate) edit.putString("active", model.digest)
+            else if (firstInstall) edit.putString("active", "")
             edit.apply()
         }
     }
@@ -109,18 +119,39 @@ object ModelStore {
         return Candidate(model, part, source, activate)
     }
 
-    internal fun prepareDownload(context: Context, client: HubClient, file: Artifact, progress: (Int) -> Unit): Candidate {
+    private fun partial(context: Context, file: Artifact) = File(imports(context), file.url.key() + ".part")
+
+    /** Persist immutable identity, never the short-lived redirect URL. */
+    internal fun pending(context: Context): Artifact? = runCatching {
+        val saved = JSONObject(prefs(context).getString("pending", null) ?: return null)
+        Artifact(saved.getString("id"), saved.getString("sha"), saved.getString("path"),
+            saved.getLong("bytes"), saved.getString("hash")).takeIf { partial(context, it).length() > 0 }
+    }.getOrNull()
+
+    internal fun discard(context: Context, file: Artifact) {
+        partial(context, file).delete()
+        prefs(context).edit().remove("pending").apply()
+    }
+
+    internal fun prepareDownload(context: Context, client: HubClient, file: Artifact, activate: Boolean, progress: (Int) -> Unit): Candidate {
         val existing = recommended(context)
-        if (file.hash == SHA256 && existing.file.length() == BYTES && existing.verify()) return Candidate(existing)
+        if (file.hash == SHA256 && existing.file.length() == BYTES && existing.verify()) {
+            return Candidate(existing, activate = activate)
+        }
         val dir = imports(context)
-        val part = File(dir, file.url.key() + ".part")
+        val part = partial(context, file)
+        if (file.size != null && file.hash != null) {
+            val saved = JSONObject().put("id", file.id).put("sha", file.sha).put("path", file.path)
+                .put("bytes", file.size).put("hash", file.hash)
+            prefs(context).edit().putString("pending", saved.toString()).apply()
+        }
         dir.listFiles()?.filter { it != part && it.extension == "part" && System.currentTimeMillis() - it.lastModified() > 604800000L }
             ?.forEach { it.delete() }
         val digest = client.download(file, part, progress)
         client.ensureActive()
         try {
             return stage(context, part, digest, file.path.substringAfterLast('/'),
-                "${file.id}@${file.sha} · ${file.path}", activate = file == builtin)
+                "${file.id}@${file.sha} · ${file.path}", activate = activate)
         } catch (e: Exception) {
             part.delete()
             throw e
