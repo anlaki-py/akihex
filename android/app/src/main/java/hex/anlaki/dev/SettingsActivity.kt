@@ -81,6 +81,7 @@ class SettingsActivity : Activity() {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         ui = Ui(this)
         settings = Settings(this)
+        settings.reconcileBoot()
         Dictation.init(this)
         askedAccessibility = savedInstanceState?.getBoolean("askedAccessibility") ?: false
         window.decorView.setBackgroundColor(ui.t.window)
@@ -193,6 +194,8 @@ class SettingsActivity : Activity() {
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.BOTTOM,
                 ).apply { setMargins(0, 0, ui.px(12), ui.px(12)) })
             })
+            row(ui.row("Background reliability", "Restart options and service status", R.drawable.hex_icon_refresh,
+                trailing = chevron()) { reliabilitySheet() })
             row(ui.row("Shape", trailing = ui.iconSegmented(
                 BubbleShape.entries.map { Triple(it.name, it.icon, it.label) }, BubbleShape.of(settings.bubbleShape).name,
             ) {
@@ -324,14 +327,16 @@ class SettingsActivity : Activity() {
         val state = Dictation.state
         val activation = activationSettings()
         val missing = setupSteps(activation).filterNot { it.done() }
-        val ready = missing.isEmpty()
+        val ready = !needsSetup(Dictation.micAllowed(), ModelStore.isVerified(this))
         showActivation(activation)
 
         val (dot, title, line) = when {
             state.phase == Dictation.Phase.Loading -> Triple(t.accent, "Starting", "Loading the speech model…")
             state.phase == Dictation.Phase.Recording && !Dictation.previewing -> Triple(t.danger, "Listening", "Tap the bubble to stop")
             state.phase == Dictation.Phase.Transcribing && !Dictation.previewing -> Triple(t.accent, "Transcribing", "")
-            missing.isNotEmpty() -> Triple(t.faint, "Off", "Finish setting up below")
+            !ready -> Triple(t.faint, "Off", "Finish setting up below")
+            settings.enabled && HexAccessibilityService.instance == null -> Triple(t.faint, "Bubble paused", "Check Accessibility settings")
+            settings.enabled && !DictationService.running -> Triple(t.success, "Bubble on", "Tap the bubble to load the model and dictate")
             DictationService.running && activation.accessibility -> Triple(t.success, "Bubble on", "Tap the bubble, or hold it to talk")
             activation.assistant -> Triple(t.success, "Assistant ready", "Use your phone’s assistant shortcut to dictate")
             activation.shortcut -> Triple(t.success, "Shortcut ready", "Launch Hex Dictate to start recording")
@@ -343,7 +348,7 @@ class SettingsActivity : Activity() {
         statusLine.text = message
         statusLine.visibility = if (message.isEmpty()) View.GONE else View.VISIBLE
         statusAction.removeAllViews()
-        if (DictationService.running) {
+        if (settings.enabled || DictationService.running) {
             statusAction.addView(ui.button("Turn off bubble") { DictationService.stop(this); later { refresh() } })
         } else if (activation.canShowBubble && ready) {
             statusAction.addView(ui.button("Turn on bubble", primary = true) { turnOn() })
@@ -411,12 +416,18 @@ class SettingsActivity : Activity() {
     private fun turnOn() {
         // Check now, not at the last refresh: setup may have finished meanwhile.
         val activation = activationSettings()
-        if (!activation.canShowBubble || setupSteps(activation).any { !it.done() }) {
+        if (!activation.canShowBubble || needsSetup(Dictation.micAllowed(), ModelStore.isVerified(this))) {
             refresh()
             toast("Finish setting up first")
             return
         }
-        if (!DictationService.start(this)) toast("Android didn't let Hex start. Try again")
+        settings.rememberBoot()
+        settings.enabled = true
+        if (!DictationService.start(this)) {
+            settings.noteRecovery("Service start declined")
+            toast("Tap the bubble to retry")
+        }
+        HexAccessibilityService.instance?.refreshBubble()
         later { refresh() }
     }
 
@@ -438,6 +449,7 @@ class SettingsActivity : Activity() {
         accessibility = accessibilityOn(),
         pinned = pinned,
         external = settings.externalShortcuts,
+        bubbleWanted = settings.enabled,
     )
 
     private fun showActivation(activation: Activation) {
@@ -493,12 +505,15 @@ class SettingsActivity : Activity() {
             SetupStep("Microphone", "Records only while you dictate", R.drawable.hex_icon_mic, "Allow",
                 { checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED },
                 { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) }),
-            if (activation.needsBackgroundSetup && Build.VERSION.SDK_INT >= 33) SetupStep("Notifications", "Shows when Hex is on", R.drawable.hex_icon_bell, "Allow",
+            if (activation.needsBackgroundSetup && Build.VERSION.SDK_INT >= 33) SetupStep("Notifications", "Optional · Show when Hex is on", R.drawable.hex_icon_bell, "Allow",
                 { checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED },
                 { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2) }) else null,
-            if (activation.needsBackgroundSetup) SetupStep("Battery", "Keeps Hex ready in the background", R.drawable.hex_icon_zap, "Allow",
+            if (activation.needsBackgroundSetup) SetupStep("Battery", "Optional · Reduce background restrictions for the bubble", R.drawable.hex_icon_zap, "Allow",
                 { getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName) },
-                { startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }) else null,
+                {
+                    runCatching { startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
+                        .onFailure { openAppInfo() }
+                }) else null,
             SetupStep("Speech model",
                 if (downloading != null) "$downloading $downloadProgress%" else "Parakeet Unified English · 731 MB",
                 R.drawable.hex_icon_wave, if (ModelStore.isPresent(this)) "Verify" else "Download",
@@ -548,6 +563,67 @@ class SettingsActivity : Activity() {
     }
 
     // --- Sheets ---------------------------------------------------------------
+
+    private fun openAppInfo() {
+        runCatching { startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+            .onFailure { toast("Open Settings › Apps › Hex") }
+    }
+
+    private fun reliabilitySheet() {
+        val sheet = Sheet(this, ui, "Background reliability", listOf(
+            "After a restart or update, Android must reconnect Accessibility. Tap the bubble to start dictating. Hex never records on boot.",
+        ))
+        val battery = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        val notifications = getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
+        val guidance = when (Build.MANUFACTURER.lowercase()) {
+            "samsung" -> "If Hex disappears, check Background usage limits and remove Hex from Sleeping apps."
+            "xiaomi", "redmi", "poco" -> "If Hex disappears, check Background autostart and Battery saver for Hex."
+            "oppo", "oneplus", "realme", "vivo", "huawei", "honor" -> "If Hex disappears, check Auto-launch and background activity for Hex."
+            else -> "If Hex disappears, check background battery usage in App info."
+        }
+        val service = ui.row("Dictation service", "")
+        val engine = ui.row("Speech engine", "")
+        val connection = ui.row("Accessibility", "")
+        val event = ui.row("Last background event", "")
+        val status: (Dictation.State) -> Unit = { state ->
+            connection.describe(if (HexAccessibilityService.instance != null) "Connected" else "Disconnected")
+            service.describe(when {
+                DictationService.running -> "Running"
+                settings.enabled -> "Waiting for a bubble press"
+                else -> "Bubble off"
+            })
+            engine.describe(state.message ?: when (state.phase) {
+                Dictation.Phase.Off -> "Unloaded"
+                Dictation.Phase.Loading -> "Loading"
+                else -> if (state.engine == null) "Loading" else "Loaded"
+            })
+            event.describe(settings.recoveryEvent?.let { "$it · ${History.ago(settings.recoveryTime)}" } ?: "None yet")
+        }
+        sheet.body.addView(ui.card().apply {
+            row(ui.row("Restore bubble after reboot", "Only if the bubble was on", trailing = ui.switch(settings.restoreAfterReboot) {
+                settings.rememberBoot()
+                settings.restoreAfterReboot = it
+            }))
+            row(connection)
+            row(service)
+            row(engine)
+            row(ui.row("Battery optimization", if (battery) "Exempt" else "Active"))
+            row(ui.row("Notifications", if (notifications) "Allowed" else "Off"))
+            row(event)
+            row(ui.row(Build.MANUFACTURER, guidance))
+        })
+        var previous: List<Any?>? = null
+        val listener: (Dictation.State) -> Unit = {
+            if (previous != it.shape) {
+                previous = it.shape
+                status(it)
+            }
+        }
+        Dictation.listen(listener)
+        sheet.setOnDismissListener { Dictation.unlisten(listener) }
+        sheet.actions(listOf(ui.button("App info") { sheet.dismiss(); openAppInfo() }), listOf(ui.button("Done") { sheet.dismiss() }))
+        sheet.show()
+    }
 
     private fun cleanupSheet() {
         val sheet = Sheet(this, ui, "Clean-up", listOf("Runs on every dictation, top to bottom"))

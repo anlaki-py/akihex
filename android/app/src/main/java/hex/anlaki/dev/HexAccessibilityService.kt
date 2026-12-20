@@ -3,6 +3,7 @@ package hex.anlaki.dev
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -13,6 +14,7 @@ import android.view.accessibility.AccessibilityWindowInfo
  * finished dictations into the focused field.
  */
 class HexAccessibilityService : AccessibilityService() {
+    internal val pending = PendingPress()
     private var bubble: Bubble? = null
     private var shown: List<Any?>? = null
     private val listener: (Dictation.State) -> Unit = { state ->
@@ -26,6 +28,10 @@ class HexAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        val settings = Settings(this)
+        settings.reconcileBoot()
+        RestoreReceiver.dismissReminder(this)
+        if (settings.enabled) settings.noteRecovery("Accessibility connected")
         instance = this
         Dictation.init(this)
         bubble = Bubble(this, Controls())
@@ -65,7 +71,9 @@ class HexAccessibilityService : AccessibilityService() {
         main.removeCallbacks(hideLater)
         // An assistant recording has its own stop control.
         if (!DictationActivity.active) Dictation.cancel()
-        if (DictationService.running && isHexAssistant()) DictationService.stop(this)
+        pending.cancel()
+        // A temporary disconnect or update is not an explicit Turn off.
+        if (DictationService.running) stopService(Intent(this, DictationService::class.java))
         lastField = null
         Dictation.unlisten(listener)
         bubble?.hide()
@@ -94,7 +102,7 @@ class HexAccessibilityService : AccessibilityService() {
     private fun bubbleWanted(): Boolean {
         val settings = Settings(this)
         val busy = Dictation.state.phase == Dictation.Phase.Recording || Dictation.state.phase == Dictation.Phase.Transcribing
-        return settings.enabled && (busy || settings.bubbleVisibility == "always" || keyboardOpen())
+        return settings.enabled && (pending.active(SystemClock.elapsedRealtime()) || busy || settings.bubbleVisibility == "always" || keyboardOpen())
     }
 
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -104,10 +112,16 @@ class HexAccessibilityService : AccessibilityService() {
     inner class Controls {
         /** Press: start recording, or re-arm Hex if Android stopped it. */
         fun press(): Boolean {
-            if (!Dictation.armed) {
+            if (pending.active(SystemClock.elapsedRealtime())) return false
+            if (!DictationService.running || !Dictation.armed) {
+                val token = SystemClock.elapsedRealtime()
+                pending.request(token)
                 try {
-                    startActivity(Intent(this@HexAccessibilityService, ArmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    startActivity(Intent(this@HexAccessibilityService, ArmActivity::class.java)
+                        .putExtra(ArmActivity.PRESS, token).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    return true
                 } catch (e: Exception) {
+                    pending.cancel()
                     android.widget.Toast.makeText(this@HexAccessibilityService, "Open Hex to turn it on", android.widget.Toast.LENGTH_SHORT).show()
                 }
                 return false
@@ -115,9 +129,22 @@ class HexAccessibilityService : AccessibilityService() {
             return Dictation.start()
         }
 
-        fun finish() = Dictation.finish()
+        val listening get() = Dictation.recording || pending.active(SystemClock.elapsedRealtime())
 
-        fun cancel() = Dictation.cancel()
+        fun touch(active: Boolean) {
+            pending.touching = active
+            Dictation.bubbleTouch(active)
+        }
+
+        fun finish() {
+            pending.cancel()
+            Dictation.finish()
+        }
+
+        fun cancel() {
+            pending.cancel()
+            Dictation.cancel()
+        }
     }
 
     companion object {

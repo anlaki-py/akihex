@@ -59,9 +59,8 @@ insert it into the focused field, even when the persistent bubble is off.
 
 Enable Hex in **Accessibility settings** for automatic insertion. If the
 switch is greyed out, open App info for Hex, tap ⋮, choose **Allow restricted
-settings** and try again. Finish any remaining setup for notifications and
-battery use, then tap **Turn on bubble** to keep the bubble available while
-typing. Turning off the bubble leaves the assistant shortcut available.
+settings** and try again. Tap **Turn on bubble** to keep it available while typing. The optional
+notification and battery setup appears even if you use shortcuts or the assistant. Turning off the bubble leaves the assistant shortcut available.
 
 - **Tap:** a tap starts recording. Pause or tap again to stop and insert. The rim turns
   coral while Hex is listening.
@@ -69,6 +68,23 @@ typing. Turning off the bubble leaves the assistant shortcut available.
   above your finger so you can see it listening.
 - **Long-press:** cancels a tapped recording.
 - **Drag:** moves the bubble; it snaps to the nearer edge.
+
+**Background reliability**
+
+Under **Bubble › Background reliability**, check Accessibility, notifications,
+battery optimization, service and engine status, and the last recovery event.
+Restore after reboot is on by default for a bubble you turned on. Turn it off
+to keep the bubble off after the next restart. Installing an update preserves
+your choice. If Accessibility is slow to reconnect after a restart or update,
+Hex shows a reminder when notifications are allowed and removes it on connection.
+
+Android can restart the foreground service after reclaiming memory. If it
+doesn’t, the next bubble press requests a restart and begins recording once
+the service is ready. Wait for the listening indicator before speaking.
+Dragging, canceling or releasing a hold before startup cancels the request.
+A reboot, update or service restart never starts a recording. Android or
+device-specific battery settings may delay recovery. After a force-stop,
+open Hex again.
 
 **Customising:**
 

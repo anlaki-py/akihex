@@ -30,6 +30,13 @@ class DictationService : Service() {
     override fun onCreate() {
         super.onCreate()
         Dictation.init(this)
+        val settings = Settings(this)
+        settings.reconcileBoot()
+        if (!settings.enabled || !Dictation.micAllowed() || !ModelStore.isPresent(this)) {
+            if (settings.enabled) settings.noteRecovery("Check microphone permission and speech model")
+            stopSelf()
+            return
+        }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "Hex dictation", NotificationManager.IMPORTANCE_LOW).apply {
@@ -43,11 +50,11 @@ class DictationService : Service() {
             // No microphone permission, or Android won't start a microphone
             // service from the background right now.
             android.util.Log.w("HexService", "could not start in the foreground", e)
+            settings.noteRecovery("Foreground service unavailable · Tap the bubble to retry")
             stopSelf()
             return
         }
         running = true
-        Settings(this).enabled = true
         Dictation.arm(this)
         Dictation.listen(listener)
         Vocabulary.sync(this, minGapMs = 60_000)
@@ -55,13 +62,15 @@ class DictationService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Started again while running (the bubble re-arming after a failed load).
-        if (running && intent?.action == null && !Dictation.armed) Dictation.arm(this)
+        if (intent?.action == ACTION_OFF || !Settings(this).enabled) {
+            stop(this)
+            return START_NOT_STICKY
+        }
+        if (!running) return START_NOT_STICKY
+        // A system restart restores readiness only. Never replay a recording or paste.
+        if (intent == null) Settings(this).noteRecovery("Android restarted the dictation service")
+        if (!Dictation.armed) Dictation.arm(this)
         when (intent?.action) {
-            ACTION_OFF -> {
-                Settings(this).enabled = false
-                stopSelf()
-            }
             ACTION_PASTE_LAST -> {
                 val last = History.items(this).firstOrNull()?.text
                 // Close the notification shade, then let focus return to the field.
@@ -69,15 +78,14 @@ class DictationService : Service() {
                 if (last != null) Handler(Looper.getMainLooper()).postDelayed({ Delivery.deliver(this, last) }, 600)
             }
         }
-        // Android 14 refuses a microphone service restarted from the background,
-        // so a killed service stays down until the bubble or the app arms it again.
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     override fun onDestroy() {
         Dictation.unlisten(listener)
-        if (running && !DictationActivity.active) Dictation.disarm()
+        val wasRunning = running
         running = false
+        if (wasRunning && !DictationActivity.active) Dictation.disarm()
         HexAccessibilityService.instance?.refreshBubble()
         super.onDestroy()
     }
@@ -131,6 +139,11 @@ class DictationService : Service() {
 
         fun stop(context: Context) {
             Settings(context).enabled = false
+            RestoreReceiver.dismissReminder(context)
+            HexAccessibilityService.instance?.let {
+                it.pending.cancel()
+                it.refreshBubble()
+            }
             context.stopService(Intent(context, DictationService::class.java))
         }
     }

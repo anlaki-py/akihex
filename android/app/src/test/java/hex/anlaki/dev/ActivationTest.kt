@@ -38,7 +38,7 @@ class ActivationTest {
         val mode = Activation(assistant = false, accessibility = true, pinned = true)
         assertTrue(mode.canShowBubble)
         assertFalse(mode.needsBackgroundSetup)
-        assertTrue(mode.copy(pinned = false).needsBackgroundSetup)
+        assertTrue(mode.copy(bubbleWanted = true).needsBackgroundSetup)
     }
 
     @Test fun assistantWorksWithoutBackgroundPermissions() {
@@ -47,10 +47,19 @@ class ActivationTest {
         assertFalse(mode.needsBackgroundSetup)
     }
 
-    @Test fun accessibilityAloneKeepsTheExistingBubbleSetup() {
+    @Test fun accessibilityAloneDoesNotRequireBackgroundSetup() {
         val mode = Activation(assistant = false, accessibility = true)
         assertTrue(mode.canShowBubble)
+        assertFalse(mode.needsBackgroundSetup)
+        assertTrue(mode.copy(bubbleWanted = true).needsBackgroundSetup)
+    }
+
+    @Test fun assistantAndShortcutsDoNotHideBubbleSetup() {
+        val mode = Activation(assistant = true, accessibility = true, external = true, bubbleWanted = true)
         assertTrue(mode.needsBackgroundSetup)
+        assertTrue(mode.copy(external = false).needsBackgroundSetup)
+        assertTrue(mode.copy(assistant = false).needsBackgroundSetup)
+        assertFalse(mode.copy(accessibility = false).needsBackgroundSetup)
     }
 
     @Test fun enablingInsertionDoesNotBlockTheAssistant() {

@@ -50,7 +50,7 @@ class Bubble(
         scope.setOnTouchListener(Gestures())
         // TalkBack's activate gesture arrives as a click: toggle recording.
         scope.setOnClickListener {
-            if (Dictation.recording) controls.finish() else controls.press()
+            if (controls.listening) controls.finish() else controls.press()
         }
         scope.contentDescription = "Hex dictation. Tap to start or stop, hold to talk."
         restyle()
@@ -205,14 +205,14 @@ class Bubble(
         private var holding = false
 
         private val holdStart = Runnable {
-            if (!dragging && startedHere && Dictation.recording) {
+            if (!dragging && startedHere && controls.listening) {
                 holding = true
                 hold(true)
             }
         }
 
         private val longPress = Runnable {
-            if (!dragging && !startedHere && locked && Dictation.recording) {
+            if (!dragging && !startedHere && locked && controls.listening) {
                 consumed = true
                 locked = false
                 controls.cancel()
@@ -233,14 +233,14 @@ class Bubble(
                     consumed = false
                     startedHere = false
                     holding = false
-                    if (!Dictation.recording && Dictation.state.phase != Dictation.Phase.Transcribing) {
+                    if (!controls.listening && Dictation.state.phase != Dictation.Phase.Transcribing) {
                         startedHere = controls.press()
                         locked = false
                         if (startedHere) v.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                     }
                     // Capture speech immediately, but wait for release to distinguish
                     // a tap from hold-to-talk or a long press to cancel.
-                    if (startedHere || locked) Dictation.bubbleTouch(true)
+                    if (startedHere || locked) controls.touch(true)
                     v.postDelayed(longPress, CANCEL_MS)
                     v.postDelayed(holdStart, HOLD_MS)
                 }
@@ -272,7 +272,7 @@ class Bubble(
                         holding = false
                         hold(false)
                     }
-                    if (startedHere || locked) Dictation.bubbleTouch(false)
+                    if (startedHere || locked) controls.touch(false)
                     if (event.actionMasked == MotionEvent.ACTION_CANCEL && startedHere) controls.cancel()
                     if (dragging) {
                         snap()
@@ -286,7 +286,7 @@ class Bubble(
                             v.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                         }
                         startedHere -> locked = true
-                        locked && Dictation.recording -> {
+                        locked && controls.listening -> {
                             locked = false
                             controls.finish()
                             v.performHapticFeedback(HapticFeedbackConstants.CONFIRM)

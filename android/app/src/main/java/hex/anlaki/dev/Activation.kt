@@ -9,8 +9,9 @@ internal data class Activation(
     val accessibility: Boolean,
     val pinned: Boolean = false,
     val external: Boolean = false,
+    val bubbleWanted: Boolean = false,
 ) {
     val shortcut get() = pinned || external
-    val needsBackgroundSetup get() = accessibility && !assistant && !shortcut
+    val needsBackgroundSetup get() = accessibility && bubbleWanted
     val canShowBubble get() = accessibility
 }

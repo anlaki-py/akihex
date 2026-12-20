@@ -16,6 +16,28 @@ class Settings(context: Context) {
 
     /** The user turned Hex on (the bubble shows) and hasn't turned it off. */
     var enabled by bool("enabled", false)
+    var restoreAfterReboot by bool("restore_after_reboot", true)
+    private var bubbleBoot by int("bubble_boot", -1)
+    private fun bootCount() = android.provider.Settings.Global.getInt(
+        app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1,
+    )
+
+    fun rememberBoot() { bubbleBoot = bootCount() }
+
+    fun reconcileBoot() {
+        if (enabled && !restoreBubble(enabled, restoreAfterReboot, bubbleBoot, bootCount())) {
+            enabled = false
+            noteRecovery("Bubble off after restart")
+        }
+    }
+
+    val recoveryEvent get() = prefs.getString("recovery_event", null)
+    val recoveryTime get() = prefs.getLong("recovery_time", 0L)
+
+    fun noteRecovery(event: String) {
+        prefs.edit().putString("recovery_event", event).putLong("recovery_time", System.currentTimeMillis()).apply()
+    }
+
     var externalShortcuts by bool("external_shortcuts", false)
     var autoStop by bool("auto_stop", true)
     var pauseMs by int("auto_stop_pause_ms", 1500)

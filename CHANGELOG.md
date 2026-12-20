@@ -9,6 +9,8 @@
 
 ### Added
 
+- The bubble can return after a reboot or update. Check **Bubble › Background reliability** for restart options and service status.
+- If Android stops Hex, the next bubble press can restart dictation without a second tap.
 - Hands-free dictation finishes after a 1.5-second pause and cancels if you don’t speak within 5 seconds. Adjust the pause or turn off Auto-stop in Dictation. Hold-to-talk still finishes on release.
 - Pin Hex Dictate to your home screen or enable External shortcuts for third-party launchers. Both work without changing your default assistant.
 - Choose Hex as your digital assistant. Use your phone’s assistant shortcut to start dictating and tap the bubble to stop.
