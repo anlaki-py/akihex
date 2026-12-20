@@ -33,7 +33,7 @@ class DictateActivity : DictationActivity() {
 
 /** A single foreground dictation. No overlay permission or ongoing service required. */
 abstract class DictationActivity : Activity() {
-    protected abstract fun canLaunch()
+    protected abstract fun canLaunch(): Boolean
 
     private lateinit var bubble: DotScope
     private var ownsSession = false
