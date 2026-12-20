@@ -18,9 +18,16 @@ Intel and AMD devices. The universal APK includes both.
 1. Download `hex-android-v<version>-universal.apk` and open it. Allow your browser or
    file manager to install apps when Android asks.
 2. Open Hex, allow microphone access and download the speech model (731 MB).
-3. Tap the regular Hex app icon to start recording. Tap the bubble to finish
+3. Tap the regular Hex app icon to start recording. Pause to finish, tap the bubble to finish early
    or hold it to cancel. Tap **Settings** below the bubble to discard the
    current recording and open preferences.
+
+**Auto-stop** is on by default for hands-free recording, including Practice.
+Hex finishes after 1.5 seconds of quiet following speech. If it hears no speech
+in the first 5 seconds, it discards the recording without saving or copying text.
+Under **Dictation**, choose a pause of 0.8, 1.5, 2 or 3 seconds, or turn off
+Auto-stop to finish manually. Detection uses microphone levels on the phone.
+It works best in a quiet room. Sustained background sound can delay stopping.
 
 The app icon works without Accessibility, a pinned shortcut or the assistant
 role. Other ways to start recording are optional under **More ways to dictate**.
@@ -28,7 +35,7 @@ role. Other ways to start recording are optional under **More ways to dictate**.
 **Home screen and third-party shortcuts**
 
 Tap **Add to home screen** and confirm in your launcher. On an unlocked phone,
-tap **Hex Dictate** to record, then tap the bubble to finish or hold it to cancel.
+tap **Hex Dictate** to record, then pause or tap to finish. Hold the bubble to cancel.
 Hex copies your text and shows a confirmation. With Accessibility enabled,
 Hex tries to insert into a focused field first. Neither shortcut requires
 changing your default assistant.
@@ -44,7 +51,7 @@ activity, just as tapping the regular Hex icon does.
 Open **Default apps** and choose Hex as the digital assistant. This replaces
 your previous default. With the phone unlocked, invoke your assistant shortcut
 (for example, hold the power button on supported phones). Recording starts
-immediately. Tap the bubble to finish or hold it to cancel. Hex copies the text
+immediately. Pause or tap the bubble to finish, or hold it to cancel. Hex copies the text
 and shows a confirmation. With Accessibility enabled, Hex first tries to
 insert it into the focused field, even when the persistent bubble is off.
 
@@ -56,9 +63,9 @@ settings** and try again. Finish any remaining setup for notifications and
 battery use, then tap **Turn on bubble** to keep the bubble available while
 typing. Turning off the bubble leaves the assistant shortcut available.
 
-- **Tap:** a tap starts recording; tap again to stop and insert. The rim turns
+- **Tap:** a tap starts recording. Pause or tap again to stop and insert. The rim turns
   coral while Hex is listening.
-- **Hold:** hold to talk; release to insert. A held bubble grows and rises
+- **Hold:** hold to talk. Auto-stop stays off until you release to insert. A held bubble grows and rises
   above your finger so you can see it listening.
 - **Long-press:** cancels a tapped recording.
 - **Drag:** moves the bubble; it snaps to the nearer edge.

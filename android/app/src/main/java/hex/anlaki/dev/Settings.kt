@@ -17,6 +17,8 @@ class Settings(context: Context) {
     /** The user turned Hex on (the bubble shows) and hasn't turned it off. */
     var enabled by bool("enabled", false)
     var externalShortcuts by bool("external_shortcuts", false)
+    var autoStop by bool("auto_stop", true)
+    var pauseMs by int("auto_stop_pause_ms", 1500)
     var spokenFormatting by bool("spoken_formatting", true)
     /** Off by default: "hashtag" or "at sign" turning into symbols surprises people who didn't ask for it. */
     var spokenSymbols by bool("spoken_symbols", false)

@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  * buffer; each 20 ms read also reports an RMS level for the bubble. Float
  * capture where the phone offers it, 16-bit otherwise.
  */
-class Recorder(private val onLevel: (Float) -> Unit) {
+class Recorder(private val onLevel: (Float, Int) -> Unit) {
     private var record: AudioRecord? = null
     private var thread: Thread? = null
     @Volatile private var running = false
@@ -78,7 +78,7 @@ class Recorder(private val onLevel: (Float) -> Unit) {
             append(floats, n)
             var sum = 0f
             for (i in 0 until n) sum += floats[i] * floats[i]
-            onLevel(sqrt(sum / n))
+            onLevel(sqrt(sum / n), n)
             // Android may silence an app's capture at any time (privacy toggle, background rules).
             if (reads++ % 50 == 0) {
                 silenced = silenced || audio.activeRecordingConfiguration?.isClientSilenced == true

@@ -219,6 +219,18 @@ class SettingsActivity : Activity() {
         vocabularyValue = vocabulary.getChildAt(0) as TextView
         cleanupRow = ui.row("Clean-up", "", R.drawable.hex_icon_sparkles, trailing = chevron()) { cleanupSheet() }
         root.addView(ui.card().apply {
+            val pause = ui.segmented(
+                listOf("800" to "0.8 s", "1500" to "1.5 s", "2000" to "2 s", "3000" to "3 s"),
+                settings.pauseMs.toString(),
+            ) { settings.pauseMs = it.toInt() }
+            val pauseRow = ui.row("Pause length", below = pause)
+            pauseRow.visibility = if (settings.autoStop) View.VISIBLE else View.GONE
+            row(ui.row("Auto-stop", "Finish after a pause. Cancel if no speech starts in 5 seconds. Hold to talk always waits for release.",
+                R.drawable.hex_icon_timer, trailing = ui.switch(settings.autoStop) {
+                    settings.autoStop = it
+                    pauseRow.visibility = if (it) View.VISIBLE else View.GONE
+                }))
+            row(pauseRow)
             row(ui.row("Vocabulary", icon = R.drawable.hex_icon_book, trailing = vocabulary) { vocabularySheet() })
             row(cleanupRow)
             row(ui.row("Practice", "Try the bubble without leaving Hex", R.drawable.hex_icon_mic, trailing = chevron()) { practiceSheet() })
@@ -431,9 +443,9 @@ class SettingsActivity : Activity() {
     private fun showActivation(activation: Activation) {
         activationCard.removeAllViews()
         val shortcutHelp = if (activation.pinned) {
-            "Hex Dictate is pinned. Tap it to record, then tap the bubble to finish."
+            "Hex Dictate is pinned. Tap it to start recording."
         } else {
-            "Tap Hex Dictate to record without changing your default assistant. Tap the bubble to finish."
+            "Tap Hex Dictate to record without changing your default assistant."
         }
         activationCard.row(ui.row("Home screen shortcut", shortcutHelp, R.drawable.hex_icon_wave,
             below = ui.button("Add to home screen") {
@@ -599,8 +611,7 @@ class SettingsActivity : Activity() {
             gravity = Gravity.TOP
         }
         var temporary = false
-        lateinit var button: TextView
-        button = ui.button("Dictate") {
+        val button = ui.button("Dictate") {
             when {
                 Dictation.recording -> Dictation.finish()
                 !Dictation.micAllowed() || !ModelStore.isVerified(this) -> toast("Set up the microphone and speech model first")
@@ -616,11 +627,16 @@ class SettingsActivity : Activity() {
                     }
                 }
             }
-            button.text = if (Dictation.recording) "Stop" else "Dictate"
         }
+        val reflectRecording: (Dictation.State) -> Unit = {
+            val label = if (Dictation.recording) "Stop" else "Dictate"
+            if (button.text != label) button.text = label
+        }
+        Dictation.listen(reflectRecording)
         sheet.body.addView(field)
         sheet.actions(listOf(button), listOf(ui.button("Done") { sheet.dismiss() }))
         sheet.setOnDismissListener {
+            Dictation.unlisten(reflectRecording)
             if (!DictationActivity.active) {
                 if (temporary && !DictationService.running) Dictation.disarm() else Dictation.cancel()
             }

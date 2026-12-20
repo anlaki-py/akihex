@@ -47,6 +47,12 @@ object Dictation {
     private lateinit var app: Context
     @Volatile private var engine: HexCore.Engine? = null
     private var recorder: Recorder? = null
+    private var autoStop: AutoStop? = null
+
+    fun bubbleTouch(active: Boolean) {
+        autoStop?.touching = active
+    }
+
     private var focus: AudioFocusRequest? = null
     /** Bumped on every arm and disarm, so work from an earlier session can't touch the state. */
     private var session = 0
@@ -140,7 +146,20 @@ object Dictation {
             update { copy(message = "Hex needs the microphone permission") }
             return false
         }
-        val capture = Recorder { level -> update { copy(level = level) } }
+        val settings = Settings(app)
+        val detector = if (settings.autoStop) AutoStop(settings.pauseMs, settings.sounds) else null
+        lateinit var capture: Recorder
+        capture = Recorder { level, count ->
+            main.post {
+                // A manual stop or a new recording can overtake queued levels.
+                if (recorder !== capture) return@post
+                when (detector?.frame(level, count)) {
+                    AutoStop.Action.Finish -> finish()
+                    AutoStop.Action.Cancel -> if (capture.silenced) finish() else cancel()
+                    else -> update { copy(level = level) }
+                }
+            }
+        }
         try {
             capture.start()
         } catch (e: Throwable) {
@@ -148,6 +167,7 @@ object Dictation {
             return false
         }
         delivery = deliver
+        autoStop = detector
         recorder = capture
         duck(true)
         main.postDelayed(timeLimit, MAX_RECORDING_MS)
@@ -162,6 +182,7 @@ object Dictation {
     fun cancel() {
         val capture = recorder ?: return
         recorder = null
+        autoStop = null
         delivery = null
         main.removeCallbacks(timeLimit)
         // Played the start sound already: this was a real recording, not the start of a drag.
@@ -176,6 +197,7 @@ object Dictation {
         val deliver = delivery ?: return
         val capture = recorder ?: return
         recorder = null
+        autoStop = null
         delivery = null
         main.removeCallbacks(timeLimit)
         main.removeCallbacks(startSound)

@@ -19,7 +19,7 @@ import kotlin.math.max
 /**
  * The floating dictation bubble, an accessibility overlay showing [DotScope].
  *
- * - Tap: start recording; tap again to stop, transcribe and insert.
+ * - Tap: listen for a pause, or tap again to finish manually.
  * - Hold: record while held; lift to stop and insert.
  * - Long-press while a tapped recording runs: cancel it.
  * - Drag: move the bubble; it snaps to the nearer screen edge.
@@ -238,6 +238,9 @@ class Bubble(
                         locked = false
                         if (startedHere) v.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                     }
+                    // Capture speech immediately, but wait for release to distinguish
+                    // a tap from hold-to-talk or a long press to cancel.
+                    if (startedHere || locked) Dictation.bubbleTouch(true)
                     v.postDelayed(longPress, CANCEL_MS)
                     v.postDelayed(holdStart, HOLD_MS)
                 }
@@ -269,6 +272,8 @@ class Bubble(
                         holding = false
                         hold(false)
                     }
+                    if (startedHere || locked) Dictation.bubbleTouch(false)
+                    if (event.actionMasked == MotionEvent.ACTION_CANCEL && startedHere) controls.cancel()
                     if (dragging) {
                         snap()
                         return true
