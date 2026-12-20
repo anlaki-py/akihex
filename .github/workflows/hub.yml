@@ -1,0 +1,21 @@
+name: Hub integration
+on:
+  push:
+    branches: [beta]
+    paths: ['android/tools/hub-fixtures.sh', '.github/workflows/hub.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - run: bash android/tools/hub-fixtures.sh
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        if: always()
+        with:
+          name: hub-fixtures
+          path: hf-fixtures/
+          retention-days: 7
