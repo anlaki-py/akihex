@@ -1,6 +1,8 @@
 # Hex for Android
 
 An unofficial Android port of [Hex](https://github.com/anomalyco/hex).
+This project is a fork of [monkey-w1n5t0n/hex-for-android](https://github.com/monkey-w1n5t0n/hex-for-android).
+
 Tap the Hex app icon to dictate. Tap Settings below the bubble to open preferences.
 Hex copies text to the clipboard or inserts it with Accessibility enabled.
 Speech recognition runs on the phone after a one-time model download.
