@@ -513,7 +513,7 @@ class SettingsActivity : Activity() {
                         .onFailure { openAppInfo() }
                 }) else null,
             SetupStep("Speech model",
-                ModelTasks.status ?: "Download Parakeet English or import a GGUF speech model",
+                ModelTasks.status ?: "Download Parakeet, browse Hugging Face or import a GGUF",
                 R.drawable.hex_icon_wave, "Choose",
                 { ModelStore.isVerified(this) },
                 { modelSheet() }),
@@ -796,12 +796,22 @@ class SettingsActivity : Activity() {
     }
 
     private fun modelSheet() {
-        ModelTasks.status?.let { toast(it); return }
+        ModelTasks.status?.let { status ->
+            if (ModelTasks.canCancel) {
+                val busy = Sheet(this, ui, status, listOf("Choose this file again to resume an interrupted download."))
+                busy.actions(listOf(ui.button("Cancel download") { ModelTasks.cancel(); busy.dismiss() }),
+                    listOf(ui.button("Done") { busy.dismiss() }))
+                busy.show()
+            } else toast(status)
+            return
+        }
         val app = applicationContext
         val sheet = Sheet(this, ui, "Speech model", listOf(
             "Import a trusted transcribe.cpp GGUF speech model. A copy stays on this phone.",
         ))
         val card = ui.card()
+        card.row(ui.row("Discover models", "Search public speech models on Hugging Face", R.drawable.hex_icon_wave,
+            trailing = chevron()) { sheet.dismiss(); ModelBrowser(this, ui).show() })
         val active = ModelStore.active(this).digest
         val models = listOf(ModelStore.recommended(this)) + ModelStore.installed(this)
         for (model in models) {
@@ -811,18 +821,18 @@ class SettingsActivity : Activity() {
                 "Active".takeIf { selected },
                 if (model.recommended) "Recommended" else model.digest.take(8),
                 "$size MB",
+                ModelStore.source(this, model)?.replace(Regex("@[0-9a-f]{40}"), ""),
             ).joinToString(" · ")
             val action = when {
-                !model.file.isFile -> "Download"
+                !model.file.isFile -> "Download & use"
                 !model.verified() && model.recommended -> "Verify or download"
                 else -> "Activate"
             }
             val buttons = if (selected) null else ui.horizontal {
                 addView(ui.button(action) {
                     sheet.dismiss()
-                    ModelTasks.start(app, if (action == "Download") "Downloading" else "Checking model") { progress ->
-                        if (model.recommended) ModelStore.prepareDefault(app, progress) else ModelStore.Candidate(model)
-                    }
+                    if (model.recommended && !model.verified()) ModelTasks.download(app, ModelStore.builtin)
+                    else ModelTasks.start(app, "Checking model") { ModelStore.Candidate(model) }
                 })
                 if (model.file.isFile && model.digest != active) {
                     addView(ui.button("Delete") { confirmDeleteModel(sheet, model) })

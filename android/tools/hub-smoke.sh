@@ -23,7 +23,7 @@ run_model() {
     done
 }
 run_model handy-computer/parakeet-unified-en-0.6b-gguf 7e948f21b7bdbac698d3318db9d350f1096f3b6c parakeet-unified-en-0.6b-Q8_0.gguf en.wav
-run_model handy-computer/Qwen3-ASR-0.6B-gguf main Qwen3-ASR-0.6B-Q4_K_M.gguf ar.wav
+run_model handy-computer/Qwen3-ASR-0.6B-gguf 7e7c69a577fa2725dfedbe34b5e999336e30a19b Qwen3-ASR-0.6B-Q4_K_M.gguf ar.wav
 for quant in Q4_K_M Q8_0; do
     run_model kuln4/ziryab-lite 795391ff83be9ca02376912ba37ae25d7b659f27 "gguf/ziryab-lite-$quant.gguf" ar.wav mixed.wav
 done

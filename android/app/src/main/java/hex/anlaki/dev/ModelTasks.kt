@@ -21,6 +21,18 @@ object ModelTasks {
         listeners.toList().forEach { it() }
     }
 
+    private var transfer: HubClient? = null
+    val canCancel get() = transfer != null
+    fun cancel() { transfer?.cancel() }
+
+    internal fun download(context: Context, file: Artifact) {
+        if (status != null) return
+        val app = context.applicationContext
+        val client = HubClient(java.io.File(app.cacheDir, "hub"))
+        transfer = client
+        start(app, "Downloading") { ModelStore.prepareDownload(app, client, file, it) }
+    }
+
     fun start(context: Context, action: String, prepare: ((Int) -> Unit) -> ModelStore.Candidate) {
         if (status != null) return
         val app = context.applicationContext
@@ -36,6 +48,7 @@ object ModelTasks {
                 }
             }
             main.post {
+                transfer = null
                 result.onFailure {
                     report(null)
                     Toast.makeText(app, it.message ?: "Couldn't read the model", Toast.LENGTH_LONG).show()
@@ -45,7 +58,9 @@ object ModelTasks {
                     Dictation.selectModel(candidate) { error ->
                         candidate.staged?.delete()
                         report(null)
-                        Toast.makeText(app, error ?: "Active model: ${candidate.model.name}", Toast.LENGTH_LONG).show()
+                        val success = if (candidate.activate) "Active model: ${candidate.model.name}"
+                            else "Installed. Choose Activate in Speech model to switch."
+                        Toast.makeText(app, error ?: success, Toast.LENGTH_LONG).show()
                     }
                 }
             }

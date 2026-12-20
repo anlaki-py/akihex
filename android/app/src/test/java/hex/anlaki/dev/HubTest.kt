@@ -18,10 +18,11 @@ class HubTest {
             search.load { url ->
                 when {
                     url.endsWith("/$id") -> HubPage(fixture("info.json"))
-                    "search=ziryab&" in url || "filter=ary" in url || "filter=gguf" in url -> HubPage(fixture("targeted.json"))
+                    url.endsWith("search=ziryab") || "filter=ary" in url || "filter=gguf" in url -> HubPage(fixture("targeted.json"))
                     else -> HubPage("[]")
                 }
             }
+            assertEquals("query=$query ${search.notice}", 1, search.results().size)
             val result = search.results().single()
             assertEquals(id, result.id)
             assertFalse(result.declared)
@@ -69,6 +70,9 @@ class HubTest {
     }
 
     @Test fun rangesAndLimits() {
+        assertEquals(10L, transferLength(200, null, 5, 10, 10))
+        assertEquals(5L, transferLength(206, "bytes 5-9/10", 5, 10, 5))
+        assertThrows(IllegalStateException::class.java) { transferLength(206, "bytes 5-9/10", 5, 10, 4) }
         assertEquals(5L, checkRange("bytes 5-9/10", 5, null, 10))
         assertThrows(IllegalStateException::class.java) { checkRange("bytes 0-9/10", 5, null, 10) }
         assertThrows(IllegalStateException::class.java) { checkRange("bytes 5-9/10", 5, null, 11) }

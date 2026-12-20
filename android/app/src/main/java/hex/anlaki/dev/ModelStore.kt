@@ -1,12 +1,9 @@
 package hex.anlaki.dev
 
 import android.content.Context
-import java.io.File
 import android.net.Uri
 import android.provider.OpenableColumns
-import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
+import java.io.File
 
 
 /**
@@ -22,7 +19,7 @@ object ModelStore {
     private const val REVISION = "7e948f21b7bdbac698d3318db9d350f1096f3b6c"
     const val BYTES = 731_357_568L
     private const val SHA256 = "4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795"
-    private const val URL_STRING = "https://huggingface.co/$REPOSITORY/resolve/$REVISION/$FILENAME"
+    internal val builtin = Artifact(REPOSITORY, REVISION, FILENAME, BYTES, SHA256)
 
     fun dir(context: Context): File =
         File(context.getExternalFilesDir(null) ?: context.filesDir, "models").apply { mkdirs() }
@@ -57,17 +54,22 @@ object ModelStore {
     fun remove(context: Context, model: SpeechModel) {
         check(active(context).digest != model.digest || !model.verified()) { "Select another model first" }
         model.delete()
-        prefs(context).edit().remove(model.digest).apply()
+        prefs(context).edit().remove(model.digest).remove("source:" + model.digest).apply()
     }
 
+    fun source(context: Context, model: SpeechModel) = prefs(context).getString("source:" + model.digest, null)
+
     /** Keep new bytes out of the library until the engine has opened a speech session. */
-    class Candidate(val model: SpeechModel, val staged: File? = null) {
+    class Candidate(val model: SpeechModel, val staged: File? = null, val source: String? = null, val activate: Boolean = true) {
         fun select(context: Context) {
             if (staged != null) {
                 check(staged.renameTo(model.file)) { "Couldn't save the imported model" }
                 model.markVerified()
             }
-            prefs(context).edit().putString(model.digest, model.name).putString("active", model.digest).apply()
+            val edit = prefs(context).edit().putString(model.digest, model.name)
+            if (source != null) edit.putString("source:" + model.digest, source)
+            if (activate) edit.putString("active", model.digest)
+            edit.apply()
         }
     }
 
@@ -87,74 +89,41 @@ object ModelStore {
         try {
             val hash = resolver.openInputStream(uri)?.use { copyGguf(it, part, size, progress) }
                 ?: error("Couldn't open the selected file")
-            val model = if (hash == SHA256) {
-                recommended(context).copy(file = File(imports(context), "$hash.gguf"))
-            } else {
-                imported(context, hash).copy(name = name.dropLast(5).take(100).ifBlank { hash.take(8) })
-            }
-            val existing = if (model.recommended) recommended(context) else model
-            if (existing.verified()) {
-                part.delete()
-                return Candidate(existing)
-            }
-            return Candidate(model, part)
+            return stage(context, part, hash, name)
         } catch (failure: Throwable) {
             part.delete()
             throw failure
         }
     }
 
-    fun prepareDefault(context: Context, progress: (Int) -> Unit): Candidate {
-        val model = recommended(context)
-        if (model.file.length() == BYTES && model.verify()) return Candidate(model)
-        download(context) { have, total -> progress((have * 100 / total).toInt()) }
-        return Candidate(recommended(context))
+    private fun stage(context: Context, part: File, hash: String, name: String,
+                      source: String? = null, activate: Boolean = true): Candidate {
+        val existing = if (hash == SHA256) recommended(context) else imported(context, hash)
+        if (existing.verified()) {
+            part.delete()
+            return Candidate(existing, source = source, activate = activate)
+        }
+        part.inputStream().buffered().use { Gguf.inspect(it, part.length()) }
+        val model = if (hash == SHA256) existing.copy(file = File(imports(context), "$hash.gguf"))
+            else existing.copy(name = name.dropLast(5).take(100).ifBlank { hash.take(8) })
+        return Candidate(model, part, source, activate)
     }
 
-    private fun download(context: Context, progress: (Long, Long) -> Unit) {
-        val part = File(dir(context), "$FILENAME.part")
-        var have = if (part.isFile) part.length() else 0L
-        if (have > BYTES) {
+    internal fun prepareDownload(context: Context, client: HubClient, file: Artifact, progress: (Int) -> Unit): Candidate {
+        val existing = recommended(context)
+        if (file.hash == SHA256 && existing.file.length() == BYTES && existing.verify()) return Candidate(existing)
+        val dir = imports(context)
+        val part = File(dir, file.url.key() + ".part")
+        dir.listFiles()?.filter { it != part && it.extension == "part" && System.currentTimeMillis() - it.lastModified() > 604800000L }
+            ?.forEach { it.delete() }
+        val digest = client.download(file, part, progress)
+        client.ensureActive()
+        try {
+            return stage(context, part, digest, file.path.substringAfterLast('/'),
+                "${file.id}@${file.sha} · ${file.path}", activate = file == builtin)
+        } catch (e: Exception) {
             part.delete()
-            have = 0
+            throw e
         }
-        if (have < BYTES) {
-            val connection = (URL(URL_STRING).openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = true
-                connectTimeout = 20_000
-                readTimeout = 30_000
-                if (have > 0) setRequestProperty("Range", "bytes=$have-")
-            }
-            val code = connection.responseCode
-            if (code == 200 && have > 0) have = 0 // The server ignored the range.
-            if (code != 200 && code != 206) throw IllegalStateException("HTTP $code from Hugging Face")
-            connection.inputStream.use { input ->
-                FileOutputStream(part, have > 0).use { output ->
-                    val buffer = ByteArray(1 shl 16)
-                    var last = 0L
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        output.write(buffer, 0, n)
-                        have += n
-                        if (have - last > (1 shl 20)) {
-                            progress(have, BYTES)
-                            last = have
-                        }
-                    }
-                }
-            }
-        }
-        // A stream that ended early keeps its partial file for the next resume.
-        if (have != BYTES) throw IllegalStateException("The download stopped at ${have shr 20} MB; try again to resume")
-        progress(BYTES, BYTES)
-        if (part.inputStream().use { it.sha256() } != SHA256) {
-            part.delete()
-            error("Download checksum mismatch. Try again")
-        }
-        val model = recommended(context).file
-        model.delete()
-        if (!part.renameTo(model)) throw IllegalStateException("could not move the download into place")
-        recommended(context).markVerified()
     }
 }

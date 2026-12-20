@@ -150,9 +150,12 @@ object Dictation {
                 val file = candidate.staged ?: model.file
                 next = HexCore.load(file.absolutePath, threads, checkSession = true)
                 candidate.select(app)
-                if (keepLoaded) {
+                if (keepLoaded && candidate.activate) {
                     engine = next
                     next = null
+                } else if (keepLoaded) {
+                    next.close()
+                    engine = HexCore.load(previous.file.absolutePath, threads)
                 }
             } catch (e: Throwable) {
                 Log.w(TAG, "Model selection failed", e)

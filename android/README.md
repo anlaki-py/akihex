@@ -88,6 +88,21 @@ open akiHex again.
 
 **Speech models**
 
+Choose **Discover models** in the speech model picker to search public Hugging Face
+repositories by name, language, `owner/repo` or a Hugging Face model URL. Search
+terms and download requests go to Hugging Face. No account is required. Audio
+and transcripts stay on the phone. Open a repository to filter files by name,
+quantization or maximum size in MB. Check a file or a batch of headers. Enable
+**Matching headers only** to hide unchecked files and incompatible headers.
+
+Install only trusted, single-file speech GGUFs. A header match identifies an
+engine architecture. It cannot predict memory use, accuracy or language quality.
+Downloads use a fixed revision and check the Hub SHA-256 when available. Tap
+the speech model row during a download to cancel. To resume after interruption,
+choose the same file again. Keep the app open during large transfers. After
+the engine opens a session, choose **Activate** for a newly installed Hub model.
+Installed models work offline.
+
 Open **Dictation › Speech model** to import, activate or delete models. Importing
 copies a model into app storage and selects it after the speech engine opens a
 transcription session. Switch to another model before deleting an inactive copy.
