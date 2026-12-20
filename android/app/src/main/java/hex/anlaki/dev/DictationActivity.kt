@@ -32,7 +32,7 @@ class PinnedDictationActivity : DictationActivity() {
 class DictateActivity : DictationActivity() {
     override fun canLaunch(): Boolean {
         if (Settings(this).externalShortcuts) return true
-        Toast.makeText(this, "Enable External shortcuts under More ways to dictate in Hex settings", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Enable External shortcuts under More ways to dictate in akiHex settings", Toast.LENGTH_LONG).show()
         return false
     }
 }
@@ -67,7 +67,7 @@ abstract class DictationActivity : Activity() {
         }
         Dictation.init(this)
         if (needsSetup(Dictation.micAllowed(), ModelStore.isVerified(this))) {
-            toast("Finish setting up the microphone and speech model in Hex")
+            toast("Finish setting up the microphone and speech model in akiHex")
             openSettings()
             return
         }
@@ -105,7 +105,7 @@ abstract class DictationActivity : Activity() {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus || isFinishing || !::bubble.isInitialized || ownsSession) return
         if (active || Dictation.previewing || Dictation.recording || Dictation.state.phase == Dictation.Phase.Transcribing) {
-            toast("Hex is already busy")
+            toast("akiHex is already busy")
             if (this is MainActivity) openSettings() else finish()
             return
         }

@@ -95,7 +95,7 @@ object Inserter {
     }
 
     fun copy(context: Context, text: String): Outcome {
-        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Hex", text))
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("akiHex", text))
         return Outcome.Copied
     }
 

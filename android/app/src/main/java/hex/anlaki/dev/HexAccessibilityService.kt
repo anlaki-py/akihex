@@ -122,7 +122,7 @@ class HexAccessibilityService : AccessibilityService() {
                     return true
                 } catch (e: Exception) {
                     pending.cancel()
-                    android.widget.Toast.makeText(this@HexAccessibilityService, "Open Hex to turn it on", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(this@HexAccessibilityService, "Open akiHex to turn it on", android.widget.Toast.LENGTH_SHORT).show()
                 }
                 return false
             }

@@ -144,7 +144,7 @@ class SettingsActivity : Activity() {
             setPadding(ui.px(4), ui.px(4), ui.px(4), ui.px(16))
             addView(ui.icon(R.drawable.hex_mark, 24))
             addView(View(context), LinearLayout.LayoutParams(ui.px(12), 1))
-            addView(ui.text("Hex settings", 22f, ui.semibold))
+            addView(ui.text("akiHex settings", 22f, ui.semibold))
         })
 
         statusDot = ui.statusDot(t.faint)
@@ -236,7 +236,7 @@ class SettingsActivity : Activity() {
             row(pauseRow)
             row(ui.row("Vocabulary", icon = R.drawable.hex_icon_book, trailing = vocabulary) { vocabularySheet() })
             row(cleanupRow)
-            row(ui.row("Practice", "Try the bubble without leaving Hex", R.drawable.hex_icon_mic, trailing = chevron()) { practiceSheet() })
+            row(ui.row("Practice", "Try the bubble without leaving akiHex", R.drawable.hex_icon_mic, trailing = chevron()) { practiceSheet() })
         })
 
         root.addView(ui.horizontal {
@@ -274,7 +274,7 @@ class SettingsActivity : Activity() {
                 listOf("0" to "Auto", "2" to "2", "4" to "4", "6" to "6"), settings.threads.toString(),
             ) {
                 settings.threads = it.toInt()
-                if (DictationService.running) toast("Applies when Hex next turns on")
+                if (DictationService.running) toast("Applies when akiHex next turns on")
             }))
         }
         root.addView(advanced)
@@ -339,8 +339,8 @@ class SettingsActivity : Activity() {
             settings.enabled && !DictationService.running -> Triple(t.success, "Bubble on", "Tap the bubble to load the model and dictate")
             DictationService.running && activation.accessibility -> Triple(t.success, "Bubble on", "Tap the bubble, or hold it to talk")
             activation.assistant -> Triple(t.success, "Assistant ready", "Use your phone’s assistant shortcut to dictate")
-            activation.shortcut -> Triple(t.success, "Shortcut ready", "Launch Hex Dictate to start recording")
-            else -> Triple(t.success, "Ready", "Tap the Hex app icon to dictate")
+            activation.shortcut -> Triple(t.success, "Shortcut ready", "Launch akiHex Dictate to start recording")
+            else -> Triple(t.success, "Ready", "Tap the akiHex app icon to dictate")
         }
         statusDot.background = ui.rounded(dot, 4f)
         statusTitle.text = title
@@ -455,9 +455,9 @@ class SettingsActivity : Activity() {
     private fun showActivation(activation: Activation) {
         activationCard.removeAllViews()
         val shortcutHelp = if (activation.pinned) {
-            "Hex Dictate is pinned. Tap it to start recording."
+            "akiHex Dictate is pinned. Tap it to start recording."
         } else {
-            "Tap Hex Dictate to record without changing your default assistant."
+            "Tap akiHex Dictate to record without changing your default assistant."
         }
         activationCard.row(ui.row("Home screen shortcut", shortcutHelp, R.drawable.hex_icon_wave,
             below = ui.button("Add to home screen") {
@@ -468,14 +468,14 @@ class SettingsActivity : Activity() {
                 }
             }))
         activationCard.row(ui.row("External shortcuts",
-            "Allow other apps to start a visible recording. Select Hex Dictate (DictateActivity) in your shortcut app.",
+            "Allow other apps to start a visible recording. Select akiHex Dictate (DictateActivity) in your shortcut app.",
             R.drawable.hex_icon_zap, trailing = ui.switch(activation.external) {
                 settings.externalShortcuts = it
                 refresh()
             }.apply { contentDescription = "Allow external shortcuts" }))
         val assistantHelp = when {
-            !activation.assistant -> "Choose Hex as your default digital assistant to start recording with your phone’s shortcut."
-            activation.accessibility -> "On · Tap the recording bubble to insert text. If there’s no field, Hex copies it."
+            !activation.assistant -> "Choose akiHex as your default digital assistant to start recording with your phone’s shortcut."
+            activation.accessibility -> "On · Tap the recording bubble to insert text. If there’s no field, akiHex copies it."
             else -> "On · Tap the recording bubble to copy text to the clipboard."
         }
         activationCard.row(ui.row("Digital assistant", assistantHelp, R.drawable.hex_icon_mic,
@@ -505,7 +505,7 @@ class SettingsActivity : Activity() {
             SetupStep("Microphone", "Records only while you dictate", R.drawable.hex_icon_mic, "Allow",
                 { checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED },
                 { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) }),
-            if (activation.needsBackgroundSetup && Build.VERSION.SDK_INT >= 33) SetupStep("Notifications", "Optional · Show when Hex is on", R.drawable.hex_icon_bell, "Allow",
+            if (activation.needsBackgroundSetup && Build.VERSION.SDK_INT >= 33) SetupStep("Notifications", "Optional · Show when akiHex is on", R.drawable.hex_icon_bell, "Allow",
                 { checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED },
                 { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2) }) else null,
             if (activation.needsBackgroundSetup) SetupStep("Battery", "Optional · Reduce background restrictions for the bubble", R.drawable.hex_icon_zap, "Allow",
@@ -566,20 +566,20 @@ class SettingsActivity : Activity() {
 
     private fun openAppInfo() {
         runCatching { startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
-            .onFailure { toast("Open Settings › Apps › Hex") }
+            .onFailure { toast("Open Settings › Apps › akiHex") }
     }
 
     private fun reliabilitySheet() {
         val sheet = Sheet(this, ui, "Background reliability", listOf(
-            "After a restart or update, Android must reconnect Accessibility. Tap the bubble to start dictating. Hex never records on boot.",
+            "After a restart or update, Android must reconnect Accessibility. Tap the bubble to start dictating. akiHex never records on boot.",
         ))
         val battery = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         val notifications = getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
         val guidance = when (Build.MANUFACTURER.lowercase()) {
-            "samsung" -> "If Hex disappears, check Background usage limits and remove Hex from Sleeping apps."
-            "xiaomi", "redmi", "poco" -> "If Hex disappears, check Background autostart and Battery saver for Hex."
-            "oppo", "oneplus", "realme", "vivo", "huawei", "honor" -> "If Hex disappears, check Auto-launch and background activity for Hex."
-            else -> "If Hex disappears, check background battery usage in App info."
+            "samsung" -> "If akiHex disappears, check Background usage limits and remove akiHex from Sleeping apps."
+            "xiaomi", "redmi", "poco" -> "If akiHex disappears, check Background autostart and Battery saver for akiHex."
+            "oppo", "oneplus", "realme", "vivo", "huawei", "honor" -> "If akiHex disappears, check Auto-launch and background activity for akiHex."
+            else -> "If akiHex disappears, check background battery usage in App info."
         }
         val service = ui.row("Dictation service", "")
         val engine = ui.row("Speech engine", "")
@@ -627,7 +627,7 @@ class SettingsActivity : Activity() {
 
     private fun cleanupSheet() {
         val sheet = Sheet(this, ui, "Clean-up", listOf("Runs on every dictation, top to bottom"))
-        val tryInput = ui.field("Um, open code shipped the Hex app today hashtag launch")
+        val tryInput = ui.field("Um, open code shipped the akiHex app today hashtag launch")
         val tryResult = ui.text("", 15f, ui.medium)
         val update = { preview(tryInput, tryResult) }
         val replaceRow = ui.row("Replace words", replacementSummary(), step = 4, trailing = chevron())
@@ -737,7 +737,7 @@ class SettingsActivity : Activity() {
 
     /** Clearing history is two taps: the button turns into a confirmation. */
     private fun confirmClear(sheet: Sheet) {
-        val confirm = Sheet(this, ui, "Clear history?", listOf("Hex keeps your last 50 dictations on this phone"))
+        val confirm = Sheet(this, ui, "Clear history?", listOf("akiHex keeps your last 50 dictations on this phone"))
         confirm.actions(
             listOf(ui.button("Cancel") { confirm.dismiss() }),
             listOf(ui.button("Clear") {
@@ -813,7 +813,7 @@ class SettingsActivity : Activity() {
             else -> "Not downloaded"
         }
         card.row(ui.row("File", file, R.drawable.hex_icon_folder))
-        card.row(ui.row("Engine", state.engine ?: "Loads when Hex turns on", R.drawable.hex_icon_terminal))
+        card.row(ui.row("Engine", state.engine ?: "Loads when akiHex turns on", R.drawable.hex_icon_terminal))
         state.last?.let {
             card.row(ui.row("Last dictation", "%.1f s of audio in %.2f s".format(it.audioMs / 1000f, it.inferenceMs / 1000f), R.drawable.hex_icon_timer))
         }

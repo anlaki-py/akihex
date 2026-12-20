@@ -1,7 +1,7 @@
-# Hex for Android
+# akiHex
 
 An unofficial Android port of [Hex](https://github.com/anomalyco/hex), the
-local dictation app. Start dictating with a shortcut or a floating bubble. Hex transcribes on the phone and copies or inserts the text.
+local dictation app. Start dictating with a shortcut or a floating bubble. akiHex transcribes on the phone and copies or inserts the text.
 After a one-time model download, nothing you say leaves the phone.
 
 This unofficial fork builds independently of the desktop Hex checkout.
@@ -11,19 +11,19 @@ App sources and resources live under `android/`. GitHub Actions handles builds a
 
 The release package is `hex.anlaki.dev`. It installs separately from beta 1.
 
-Hex requires Android 11 or later, about 1.5 GB of free storage and 2 GB of
+akiHex requires Android 11 or later, about 1.5 GB of free storage and 2 GB of
 available RAM. Choose `arm64-v8a` for most phones or `x86_64` for 64-bit
 Intel and AMD devices. The universal APK includes both.
 
 1. Download `hex-android-v<version>-universal.apk` and open it. Allow your browser or
    file manager to install apps when Android asks.
-2. Open Hex, allow microphone access and download the speech model (731 MB).
-3. Tap the regular Hex app icon to start recording. Pause to finish, tap the bubble to finish early
+2. Open akiHex, allow microphone access and download the speech model (731 MB).
+3. Tap the regular akiHex app icon to start recording. Pause to finish, tap the bubble to finish early
    or hold it to cancel. Tap **Settings** below the bubble to discard the
    current recording and open preferences.
 
 **Auto-stop** is on by default for hands-free recording, including Practice.
-Hex finishes after 1.5 seconds of quiet following speech. If it hears no speech
+akiHex finishes after 1.5 seconds of quiet following speech. If it hears no speech
 in the first 5 seconds, it discards the recording without saving or copying text.
 Under **Dictation**, choose a pause of 0.8, 1.5, 2 or 3 seconds, or turn off
 Auto-stop to finish manually. Detection uses microphone levels on the phone.
@@ -35,35 +35,35 @@ role. Other ways to start recording are optional under **More ways to dictate**.
 **Home screen and third-party shortcuts**
 
 Tap **Add to home screen** and confirm in your launcher. On an unlocked phone,
-tap **Hex Dictate** to record, then pause or tap to finish. Hold the bubble to cancel.
-Hex copies your text and shows a confirmation. With Accessibility enabled,
-Hex tries to insert into a focused field first. Neither shortcut requires
+tap **akiHex Dictate** to record, then pause or tap to finish. Hold the bubble to cancel.
+akiHex copies your text and shows a confirmation. With Accessibility enabled,
+akiHex tries to insert into a focused field first. Neither shortcut requires
 changing your default assistant.
 
-For an activity picker, turn on **External shortcuts** and select **Hex Dictate**
+For an activity picker, turn on **External shortcuts** and select **akiHex Dictate**
 (`hex.anlaki.dev.DictateActivity`). This lets other apps open the visible
 recording screen and start the microphone. Turning it off disables the dedicated
 activity picker entry point. Other apps can still open the main launcher
-activity, just as tapping the regular Hex icon does.
+activity, just as tapping the regular akiHex icon does.
 
 **Digital assistant**
 
-Open **Default apps** and choose Hex as the digital assistant. This replaces
+Open **Default apps** and choose akiHex as the digital assistant. This replaces
 your previous default. With the phone unlocked, invoke your assistant shortcut
 (for example, hold the power button on supported phones). Recording starts
-immediately. Pause or tap the bubble to finish, or hold it to cancel. Hex copies the text
-and shows a confirmation. With Accessibility enabled, Hex first tries to
+immediately. Pause or tap the bubble to finish, or hold it to cancel. akiHex copies the text
+and shows a confirmation. With Accessibility enabled, akiHex first tries to
 insert it into the focused field, even when the persistent bubble is off.
 
 **Accessibility and the persistent bubble**
 
-Enable Hex in **Accessibility settings** for automatic insertion. If the
-switch is greyed out, open App info for Hex, tap ⋮, choose **Allow restricted
+Enable akiHex in **Accessibility settings** for automatic insertion. If the
+switch is greyed out, open App info for akiHex, tap ⋮, choose **Allow restricted
 settings** and try again. Tap **Turn on bubble** to keep it available while typing. The optional
 notification and battery setup appears even if you use shortcuts or the assistant. Turning off the bubble leaves the assistant shortcut available.
 
 - **Tap:** a tap starts recording. Pause or tap again to stop and insert. The rim turns
-  coral while Hex is listening.
+  coral while akiHex is listening.
 - **Hold:** hold to talk. Auto-stop stays off until you release to insert. A held bubble grows and rises
   above your finger so you can see it listening.
 - **Long-press:** cancels a tapped recording.
@@ -76,7 +76,7 @@ battery optimization, service and engine status, and the last recovery event.
 Restore after reboot is on by default for a bubble you turned on. Turn it off
 to keep the bubble off after the next restart. Installing an update preserves
 your choice. If Accessibility is slow to reconnect after a restart or update,
-Hex shows a reminder when notifications are allowed and removes it on connection.
+akiHex shows a reminder when notifications are allowed and removes it on connection.
 
 Android can restart the foreground service after reclaiming memory. If it
 doesn’t, the next bubble press requests a restart and begins recording once
@@ -84,7 +84,7 @@ the service is ready. Wait for the listening indicator before speaking.
 Dragging, canceling or releasing a hold before startup cancels the request.
 A reboot, update or service restart never starts a recording. Android or
 device-specific battery settings may delay recovery. After a force-stop,
-open Hex again.
+open akiHex again.
 
 **Customising:**
 
@@ -138,7 +138,7 @@ android/
   app is in front. Turning on the persistent bubble starts it.
   Assistant dictation runs while the recording window is visible. If Android stops it later, the
   next bubble press briefly opens an invisible activity to start it again.
-- **Insertion:** on Android 13 and later Hex types the dictation through the
+- **Insertion:** on Android 13 and later akiHex types the dictation through the
   accessibility service's input connection, as a keyboard would, so it works
   in browser address bars, web pages and Compose apps and keeps your
   clipboard. Older versions splice it into the field's text at the caret
@@ -163,12 +163,12 @@ carry over. It applies the result with `hex vocabulary add/remove`.
 - **Network:** it listens only on the desktop's Tailscale addresses and needs
   a bearer token, kept in the GNOME Keyring. The app allows plain HTTP only to
   `*.ts.net` names, so pairing uses the desktop's MagicDNS name.
-- **When:** Hex syncs when it turns on, when the app opens, after you edit the
+- **When:** akiHex syncs when it turns on, when the app opens, after you edit the
   vocabulary, and from **Sync now**.
 - **Safety:** a sync never deletes more than half of the desktop's terms at
   once.
 
-Setup on the desktop, with the phone connected over USB and Hex opened once:
+Setup on the desktop, with the phone connected over USB and akiHex opened once:
 
 ```sh
 . android/env.sh                    # puts adb on PATH
@@ -180,7 +180,7 @@ systemctl --user enable --now hex-vocab-sync
 
 ## Builds and releases
 
-Use [GitHub Actions](https://github.com/anlaki-py/hex/actions) for builds
+Use [GitHub Actions](https://github.com/anlaki-py/akihex/actions) for builds
 and tests. **CI** runs on Android and automation changes pushed to
 `master` or `beta`, on pull requests targeting either branch, and on manual
 dispatch. It runs Android lint, Android unit tests, Rust tests and the

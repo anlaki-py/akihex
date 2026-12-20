@@ -58,7 +58,7 @@ class ArmActivity : Activity() {
     }
 
     private fun unavailable() {
-        Toast.makeText(this, "Open Hex to check dictation setup", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Open akiHex to check dictation setup", Toast.LENGTH_SHORT).show()
         finish()
     }
 

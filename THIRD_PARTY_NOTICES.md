@@ -1,6 +1,6 @@
 # Third-party notices
 
-Hex for Android uses the MIT-licensed [Hex](https://github.com/anomalyco/hex)
+akiHex uses the MIT-licensed [Hex](https://github.com/anomalyco/hex)
 code and sounds. See [LICENSE](LICENSE) and the [font licences](android/licenses/).
 
 ## Parakeet Unified English

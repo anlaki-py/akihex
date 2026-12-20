@@ -43,7 +43,7 @@ class Bubble(
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.START
-        title = "Hex"
+        title = "akiHex"
     }
 
     init {
@@ -52,7 +52,7 @@ class Bubble(
         scope.setOnClickListener {
             if (controls.listening) controls.finish() else controls.press()
         }
-        scope.contentDescription = "Hex dictation. Tap to start or stop, hold to talk."
+        scope.contentDescription = "akiHex dictation. Tap to start or stop, hold to talk."
         restyle()
     }
 

@@ -143,7 +143,7 @@ object Dictation {
     fun start(deliver: (String) -> Unit = { Delivery.deliver(app, it) }): Boolean {
         if (!armed || recorder != null || previewing || state.phase == Phase.Transcribing) return false
         if (!micAllowed()) {
-            update { copy(message = "Hex needs the microphone permission") }
+            update { copy(message = "akiHex needs the microphone permission") }
             return false
         }
         val settings = Settings(app)
@@ -211,7 +211,7 @@ object Dictation {
             }
             capture.silenced -> {
                 Sounds.play(app, Sounds.Cue.Error)
-                update { copy(phase = idlePhase(), level = 0f, message = "Android blocked the microphone. Open Hex and turn it on again") }
+                update { copy(phase = idlePhase(), level = 0f, message = "Android blocked the microphone. Open akiHex and turn it on again") }
                 return
             }
             pcm.size < MIN_SAMPLES -> {

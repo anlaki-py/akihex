@@ -39,8 +39,8 @@ class DictationService : Service() {
         }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Hex dictation", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Shown while Hex is ready to dictate"
+            NotificationChannel(CHANNEL, "akiHex dictation", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Shown while akiHex is ready to dictate"
                 setShowBadge(false)
             },
         )
@@ -106,7 +106,7 @@ class DictationService : Service() {
         }
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_hex)
-            .setContentTitle("Hex is on")
+            .setContentTitle("akiHex is on")
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)

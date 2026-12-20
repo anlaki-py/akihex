@@ -17,7 +17,7 @@ class RestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val event = when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED -> "Phone restarted"
-            Intent.ACTION_MY_PACKAGE_REPLACED -> "Hex updated"
+            Intent.ACTION_MY_PACKAGE_REPLACED -> "akiHex updated"
             else -> return
         }
         val settings = Settings(context)
@@ -41,7 +41,7 @@ class RestoreReceiver : BroadcastReceiver() {
         val open = PendingIntent.getActivity(context, 0, Intent(context, SettingsActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         manager.notify(REMINDER, Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_hex)
-            .setContentTitle("Hex is waiting for Accessibility")
+            .setContentTitle("akiHex is waiting for Accessibility")
             .setContentText("If the bubble doesn’t return, tap to check settings.")
             .setContentIntent(open)
             .setAutoCancel(true)
