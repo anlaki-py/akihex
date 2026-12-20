@@ -40,7 +40,7 @@ fn main() {
         spoken_symbols: true,
         filler_words: true,
         language: "en".into(),
-        replacements: vec![],
+        ..TextSteps::default()
     };
     println!("raw:       {}", run.text);
     println!("processed: {}", process(&run.text, &steps));

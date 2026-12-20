@@ -8,6 +8,7 @@
 
 ### Added
 
+- Turn on Lowercase output in Clean-up to lowercase all dictated text, including replacements.
 - Choose a release APK for ARM64 or x86_64. If unsure, download the universal release APK.
 - Install the universal debug APK alongside the regular app for troubleshooting.
 

@@ -11,7 +11,8 @@ tests, smoke checks, APK packaging, signing and runtime verification.
 - Review source and diffs locally. Use the CI run for the exact commit as
   verification. A run on another commit cannot verify uncommitted edits.
 - If the user asks to leave changes uncommitted, leave them local and report
-  that CI is pending. Never push, tag or publish just to get a test result.
+  that CI is pending. Otherwise, you may commit and push changes solely to
+  run CI. Never tag or publish a release just to get a test result.
 - Do not record audio or use a live device without explicit authorization.
 
 ## Project layout

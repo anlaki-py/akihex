@@ -1,6 +1,6 @@
 //! The text steps a dictation goes through after transcription, in the order
 //! Hex's desktop `prepare_transcript` uses: spoken formatting, spoken symbols,
-//! filler words, then text replacements.
+//! filler words, then text replacements. Optional lowercasing runs last.
 
 use serde::Deserialize;
 
@@ -19,6 +19,7 @@ pub struct TextSteps {
     /// ISO code of the dictation. Filler words apply only to "en".
     pub language: String,
     pub replacements: Vec<TextReplacement>,
+    pub lowercase_output: bool,
 }
 
 pub fn process(transcript: &str, steps: &TextSteps) -> String {
@@ -35,6 +36,9 @@ pub fn process(transcript: &str, steps: &TextSteps) -> String {
     if !steps.replacements.is_empty() {
         text = ReplacementSet::new(&steps.replacements).replace(&text);
     }
+    if steps.lowercase_output {
+        text = text.to_lowercase();
+    }
     text
 }
 
@@ -47,6 +51,7 @@ mod tests {
             spoken_formatting: true,
             spoken_symbols: true,
             filler_words: true,
+            lowercase_output: true,
             language: "en".into(),
             replacements: vec![TextReplacement {
                 matched_phrase: "hex droid".into(),
@@ -57,7 +62,7 @@ mod tests {
 
     #[test]
     fn off_by_default_leaves_text_alone() {
-        let text = "um, new line hashtag hex droid";
+        let text = "Um, new line hashtag HEX Droid";
         assert_eq!(process(text, &TextSteps::default()), text);
     }
 
@@ -65,8 +70,17 @@ mod tests {
     fn runs_every_step() {
         let out = process("Um, I like hex droid new line thanks", &all_on());
         assert!(!out.to_lowercase().contains("um"), "{out}");
-        assert!(out.contains("HexDroid"), "{out}");
+        assert!(out.contains("hexdroid"), "{out}");
         assert!(out.contains('\n'), "{out}");
+    }
+
+    #[test]
+    fn lowercase_runs_after_replacements_and_preserves_formatting() {
+        let mut steps = all_on();
+        let input = "ÉCHO 42!\nI like hex droid.";
+        assert_eq!(process(input, &steps), "écho 42!\ni like hexdroid.");
+        steps.lowercase_output = false;
+        assert_eq!(process(input, &steps), "ÉCHO 42!\nI like HexDroid.");
     }
 
     #[test]

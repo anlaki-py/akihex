@@ -48,6 +48,6 @@ object HexCore {
 
     fun load(path: String, threads: Int): Engine = Engine(nativeLoad(path, threads))
 
-    /** Spoken formatting, spoken symbols, filler words and replacements, as Hex orders them. */
+    /** Spoken formatting, spoken symbols, filler removal, replacements and optional lowercase output. */
     fun process(transcript: String, steps: JSONObject): String = nativeProcess(transcript, steps.toString())
 }

@@ -20,6 +20,7 @@ class Settings(context: Context) {
     /** Off by default: "hashtag" or "at sign" turning into symbols surprises people who didn't ask for it. */
     var spokenSymbols by bool("spoken_symbols", false)
     var fillerWords by bool("filler_words", true)
+    var lowercaseOutput by bool("lowercase_output", false)
     /** Desktop Hex's feedback sounds; off by default. */
     var sounds by bool("sounds", false)
     var soundSet by string("sound_set", Sounds.Set.Classic.id)
@@ -64,6 +65,7 @@ class Settings(context: Context) {
         put("spoken_formatting", spokenFormatting)
         put("spoken_symbols", spokenSymbols)
         put("filler_words", fillerWords)
+        put("lowercase_output", lowercaseOutput)
         put("language", "en")
         put("replacements", JSONArray(replacements().map { (phrase, output) -> JSONObject().put("matched_phrase", phrase).put("output", output) }))
     }

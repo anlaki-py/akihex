@@ -342,6 +342,7 @@ class MainActivity : Activity() {
             "Symbols".takeIf { settings.spokenSymbols },
             "Fillers".takeIf { settings.fillerWords },
             settings.replacements().size.takeIf { it > 0 }?.let { if (it == 1) "1 replacement" else "$it replacements" },
+            "Lowercase".takeIf { settings.lowercaseOutput },
         )
         return if (on.isEmpty()) "Off" else on.joinToString(" · ")
     }
@@ -470,7 +471,7 @@ class MainActivity : Activity() {
 
     private fun cleanupSheet() {
         val sheet = Sheet(this, ui, "Clean-up", listOf("Runs on every dictation, top to bottom"))
-        val tryInput = ui.field("Um, open code shipped the hex app today hashtag launch")
+        val tryInput = ui.field("Um, open code shipped the Hex app today hashtag launch")
         val tryResult = ui.text("", 15f, ui.medium)
         val update = { preview(tryInput, tryResult) }
         val replaceRow = ui.row("Replace words", replacementSummary(), step = 4, trailing = chevron())
@@ -494,6 +495,10 @@ class MainActivity : Activity() {
                 update()
             }))
             row(replaceRow)
+            row(ui.row("Lowercase output", "Includes names and replacements", step = 5, trailing = ui.switch(settings.lowercaseOutput) {
+                settings.lowercaseOutput = it
+                update()
+            }))
             row(ui.vertical {
                 setPadding(ui.px(16), ui.px(12), ui.px(16), ui.px(14))
                 addView(ui.horizontal {
