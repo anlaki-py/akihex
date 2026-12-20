@@ -5,16 +5,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ActivationTest {
-    @Test fun noActivationStillNeedsSetup() {
+    @Test fun appIconOnlyRequiresMicrophoneAndVerifiedModel() {
+        assertTrue(needsSetup(micAllowed = false, modelVerified = false))
+        assertTrue(needsSetup(micAllowed = false, modelVerified = true))
+        assertTrue(needsSetup(micAllowed = true, modelVerified = false))
+        assertFalse(needsSetup(micAllowed = true, modelVerified = true))
+    }
+
+    @Test fun launcherAloneDoesNotNeedBackgroundSetup() {
         val mode = Activation(assistant = false, accessibility = false)
-        assertFalse(mode.configured)
+        assertFalse(mode.shortcut)
         assertFalse(mode.canShowBubble)
         assertFalse(mode.needsBackgroundSetup)
     }
 
     @Test fun pinnedShortcutNeedsNeitherRoleNorExternalLaunches() {
         val mode = Activation(assistant = false, accessibility = false, pinned = true)
-        assertTrue(mode.configured)
+        assertTrue(mode.shortcut)
         assertFalse(mode.external)
         assertFalse(mode.needsBackgroundSetup)
         assertFalse(mode.canShowBubble)
@@ -22,9 +29,9 @@ class ActivationTest {
 
     @Test fun externalShortcutWorksWithoutAPinAndCanBeTurnedOff() {
         val mode = Activation(assistant = false, accessibility = false, external = true)
-        assertTrue(mode.configured)
+        assertTrue(mode.shortcut)
         assertFalse(mode.needsBackgroundSetup)
-        assertFalse(mode.copy(external = false).configured)
+        assertFalse(mode.copy(external = false).shortcut)
     }
 
     @Test fun automaticInsertionDoesNotRequireBackgroundSetupForShortcuts() {
@@ -36,21 +43,18 @@ class ActivationTest {
 
     @Test fun assistantWorksWithoutBackgroundPermissions() {
         val mode = Activation(assistant = true, accessibility = false)
-        assertTrue(mode.configured)
         assertFalse(mode.canShowBubble)
         assertFalse(mode.needsBackgroundSetup)
     }
 
     @Test fun accessibilityAloneKeepsTheExistingBubbleSetup() {
         val mode = Activation(assistant = false, accessibility = true)
-        assertTrue(mode.configured)
         assertTrue(mode.canShowBubble)
         assertTrue(mode.needsBackgroundSetup)
     }
 
     @Test fun enablingInsertionDoesNotBlockTheAssistant() {
         val mode = Activation(assistant = true, accessibility = true)
-        assertTrue(mode.configured)
         assertTrue(mode.canShowBubble)
         assertFalse(mode.needsBackgroundSetup)
     }

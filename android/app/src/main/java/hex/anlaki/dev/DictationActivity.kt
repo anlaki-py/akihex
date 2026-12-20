@@ -7,11 +7,17 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
-import android.widget.FrameLayout
+import android.view.View
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Toast
 
 internal fun Context.isHexAssistant(): Boolean =
     getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
+
+/** Keep the original launcher component so existing home screen icons still work. */
+class MainActivity : DictationActivity() {
+    override fun canLaunch() = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+}
 
 class AssistantActivity : DictationActivity() {
     override fun canLaunch() = intent.action == Intent.ACTION_ASSIST && isHexAssistant()
@@ -26,7 +32,7 @@ class PinnedDictationActivity : DictationActivity() {
 class DictateActivity : DictationActivity() {
     override fun canLaunch(): Boolean {
         if (Settings(this).externalShortcuts) return true
-        Toast.makeText(this, "Enable External shortcuts in Hex under Activation", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Enable External shortcuts under More ways to dictate in Hex settings", Toast.LENGTH_LONG).show()
         return false
     }
 }
@@ -36,16 +42,18 @@ abstract class DictationActivity : Activity() {
     protected abstract fun canLaunch(): Boolean
 
     private lateinit var bubble: DotScope
+    private lateinit var settingsButton: View
     private var ownsSession = false
     private var result: String? = null
     private val listener: (Dictation.State) -> Unit = { state ->
         bubble.update(state)
         val processing = state.phase == Dictation.Phase.Transcribing
+        settingsButton.isEnabled = !processing
         val width = if (processing) DotScope.PROCESSING_WIDTH else DotScope.RECORDING_WIDTH
         if (bubble.pillWidth != width) bubble.pillWidth = width
         if (!processing && !Dictation.recording) {
             state.message?.let { toast(it) }
-            finish()
+            if (this is MainActivity && state.phase == Dictation.Phase.Off) openSettings() else finish()
         }
     }
 
@@ -58,10 +66,9 @@ abstract class DictationActivity : Activity() {
             return
         }
         Dictation.init(this)
-        if (!Dictation.micAllowed() || !ModelStore.isVerified(this)) {
+        if (needsSetup(Dictation.micAllowed(), ModelStore.isVerified(this))) {
             toast("Finish setting up the microphone and speech model in Hex")
-            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            finish()
+            openSettings()
             return
         }
         val settings = Settings(this)
@@ -72,19 +79,34 @@ abstract class DictationActivity : Activity() {
             setOnClickListener { Dictation.finish() }
             setOnLongClickListener { finish(); true }
         }
-        setContentView(FrameLayout(this).apply {
-            addView(bubble, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
-            ))
+        val ui = Ui(this)
+        settingsButton = ui.button("Settings", small = false) { openSettings() }.apply {
+            minimumHeight = ui.px(48)
+        }
+        setContentView(ui.vertical {
+            gravity = Gravity.CENTER
+            addView(bubble, WRAP_CONTENT, WRAP_CONTENT)
+            addView(ui.space(20))
+            addView(settingsButton, WRAP_CONTENT, WRAP_CONTENT)
         })
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (isFinishing || !::bubble.isInitialized || ownsSession) return
+    private fun openSettings() {
+        if (isFinishing) return
+        if (ownsSession) {
+            Dictation.unlisten(listener)
+            Dictation.cancel()
+        }
+        startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || isFinishing || !::bubble.isInitialized || ownsSession) return
         if (active || Dictation.previewing || Dictation.recording || Dictation.state.phase == Dictation.Phase.Transcribing) {
             toast("Hex is already busy")
-            finish()
+            if (this is MainActivity) openSettings() else finish()
             return
         }
         ownsSession = true
@@ -93,7 +115,7 @@ abstract class DictationActivity : Activity() {
         Dictation.arm(this)
         if (!Dictation.start { result = it }) {
             toast(Dictation.state.message ?: "Couldn't start recording")
-            finish()
+            if (this is MainActivity) openSettings() else finish()
             return
         }
         Dictation.listen(listener)

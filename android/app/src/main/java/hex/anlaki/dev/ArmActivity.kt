@@ -16,7 +16,7 @@ class ArmActivity : Activity() {
         if (Dictation.micAllowed() && ModelStore.isPresent(this)) {
             if (!DictationService.start(this)) Toast.makeText(this, "Open Hex to turn it on", Toast.LENGTH_SHORT).show()
         } else {
-            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         finish()
     }

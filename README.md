@@ -1,7 +1,7 @@
 # Hex for Android
 
 An unofficial Android port of [Hex](https://github.com/anomalyco/hex).
-Dictate from a home screen shortcut, your phone’s assistant shortcut or a floating bubble.
+Tap the Hex app icon to dictate. Tap Settings below the bubble to open preferences.
 Hex copies text to the clipboard or inserts it with Accessibility enabled.
 Speech recognition runs on the phone after a one-time model download.
 

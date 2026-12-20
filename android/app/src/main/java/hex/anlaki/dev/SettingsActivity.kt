@@ -35,7 +35,7 @@ import kotlin.concurrent.thread
  * dictations. Clean-up steps, practice, full history and the rarely changed
  * settings live in sheets or under Advanced, as desktop Hex hides them.
  */
-class MainActivity : Activity() {
+class SettingsActivity : Activity() {
     private lateinit var ui: Ui
     private lateinit var settings: Settings
     private lateinit var root: LinearLayout
@@ -143,7 +143,7 @@ class MainActivity : Activity() {
             setPadding(ui.px(4), ui.px(4), ui.px(4), ui.px(16))
             addView(ui.icon(R.drawable.hex_mark, 24))
             addView(View(context), LinearLayout.LayoutParams(ui.px(12), 1))
-            addView(ui.text(getString(R.string.app_name), 22f, ui.semibold))
+            addView(ui.text("Hex settings", 22f, ui.semibold))
         })
 
         statusDot = ui.statusDot(t.faint)
@@ -174,7 +174,7 @@ class MainActivity : Activity() {
         root.addView(setupSection)
 
         activationCard = ui.card()
-        root.addView(ui.section("Activation"))
+        root.addView(ui.section("More ways to dictate"))
         root.addView(activationCard)
 
         // Bubble: what it looks like and when it shows.
@@ -312,19 +312,18 @@ class MainActivity : Activity() {
         val state = Dictation.state
         val activation = activationSettings()
         val missing = setupSteps(activation).filterNot { it.done() }
-        val ready = missing.isEmpty() && activation.configured
+        val ready = missing.isEmpty()
         showActivation(activation)
 
         val (dot, title, line) = when {
             state.phase == Dictation.Phase.Loading -> Triple(t.accent, "Starting", "Loading the speech model…")
             state.phase == Dictation.Phase.Recording && !Dictation.previewing -> Triple(t.danger, "Listening", "Tap the bubble to stop")
             state.phase == Dictation.Phase.Transcribing && !Dictation.previewing -> Triple(t.accent, "Transcribing", "")
-            !activation.configured -> Triple(t.faint, "Set up Hex", "Choose a shortcut, Digital assistant or Accessibility below")
             missing.isNotEmpty() -> Triple(t.faint, "Off", "Finish setting up below")
             DictationService.running && activation.accessibility -> Triple(t.success, "Bubble on", "Tap the bubble, or hold it to talk")
             activation.assistant -> Triple(t.success, "Assistant ready", "Use your phone’s assistant shortcut to dictate")
             activation.shortcut -> Triple(t.success, "Shortcut ready", "Launch Hex Dictate to start recording")
-            else -> Triple(t.faint, "Off", "Turn on to show the bubble")
+            else -> Triple(t.success, "Ready", "Tap the Hex app icon to dictate")
         }
         statusDot.background = ui.rounded(dot, 4f)
         statusTitle.text = title
@@ -390,7 +389,7 @@ class MainActivity : Activity() {
         }
         background = ui.pressable(ui.t.surface, 0f)
         setOnClickListener {
-            Inserter.copy(this@MainActivity, item.text)
+            Inserter.copy(this@SettingsActivity, item.text)
             toast("Copied")
         }
     }
@@ -666,7 +665,7 @@ class MainActivity : Activity() {
         sheet.body.addView(ui.card().apply {
             row(ui.row("Play sounds", trailing = ui.switch(settings.sounds) {
                 settings.sounds = it
-                if (it) Sounds.play(this@MainActivity, Sounds.Set.of(settings.soundSet), Sounds.Cue.Start)
+                if (it) Sounds.play(this@SettingsActivity, Sounds.Set.of(settings.soundSet), Sounds.Cue.Start)
             }))
         })
         sheet.body.addView(ui.space(12))

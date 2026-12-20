@@ -89,7 +89,7 @@ class DictationService : Service() {
     }
 
     private fun notification(state: Dictation.State): Notification {
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, 0, Intent(this, SettingsActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val text = state.message ?: when (state.phase) {
             Dictation.Phase.Loading -> "Loading the speech model…"
             Dictation.Phase.Recording -> "Listening…"

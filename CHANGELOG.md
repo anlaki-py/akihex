@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Tap the Hex app icon to start dictating. Tap Settings below the bubble to discard the recording and open preferences.
 - Hex now uses `hex.anlaki.dev`. This installs separately from beta 1. Run setup again and disable the old bubble before turning on the new one.
 
 ### Added

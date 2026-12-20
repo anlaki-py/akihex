@@ -18,7 +18,12 @@ Intel and AMD devices. The universal APK includes both.
 1. Download `hex-android-v<version>-universal.apk` and open it. Allow your browser or
    file manager to install apps when Android asks.
 2. Open Hex, allow microphone access and download the speech model (731 MB).
-3. Under **Activation**, choose one or more options.
+3. Tap the regular Hex app icon to start recording. Tap the bubble to finish
+   or hold it to cancel. Tap **Settings** below the bubble to discard the
+   current recording and open preferences.
+
+The app icon works without Accessibility, a pinned shortcut or the assistant
+role. Other ways to start recording are optional under **More ways to dictate**.
 
 **Home screen and third-party shortcuts**
 
@@ -30,8 +35,9 @@ changing your default assistant.
 
 For an activity picker, turn on **External shortcuts** and select **Hex Dictate**
 (`hex.anlaki.dev.DictateActivity`). This lets other apps open the visible
-recording screen and start the microphone. Turn it off to block external
-launches while keeping your pinned shortcut.
+recording screen and start the microphone. Turning it off disables the dedicated
+activity picker entry point. Other apps can still open the main launcher
+activity, just as tapping the regular Hex icon does.
 
 **Digital assistant**
 
@@ -99,7 +105,7 @@ android/
 │   ├── Inserter                 edit the focused field at the caret, or paste
 │   ├── ModelStore               download with resume, SHA-256 check
 │   ├── Vocabulary               terms and sync with desktop Hex
-│   └── MainActivity, Ui, Sheet  settings in desktop Hex's design
+│   └── SettingsActivity, Ui     settings in desktop Hex's design
 ├── tools/             icons-from-hex.py, hex-vocab-sync (+ systemd unit)
 └── build-core.sh      builds the core's two CPU variants
 ```

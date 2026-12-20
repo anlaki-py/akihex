@@ -1,5 +1,8 @@
 package hex.anlaki.dev
 
+/** Launching from the app icon needs no assistant role, shortcut or accessibility service. */
+internal fun needsSetup(micAllowed: Boolean, modelVerified: Boolean) = !micAllowed || !modelVerified
+
 /** Foreground dictation works independently of the persistent accessibility bubble. */
 internal data class Activation(
     val assistant: Boolean,
@@ -8,7 +11,6 @@ internal data class Activation(
     val external: Boolean = false,
 ) {
     val shortcut get() = pinned || external
-    val configured get() = assistant || accessibility || shortcut
     val needsBackgroundSetup get() = accessibility && !assistant && !shortcut
     val canShowBubble get() = accessibility
 }
