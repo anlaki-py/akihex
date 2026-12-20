@@ -24,7 +24,7 @@ fn main() {
             })
             .collect(),
         boost: (!terms.is_empty()).then_some(2.5),
-        language: Some("en".into()),
+        language: std::env::var("HEX_LANGUAGE").ok().or_else(|| Some("en".into())).filter(|s| !s.is_empty()),
     };
     // The app keeps the model loaded, so the warm runs are the ones a
     // dictation sees. HEX_RUNS sets how many follow the cold one.

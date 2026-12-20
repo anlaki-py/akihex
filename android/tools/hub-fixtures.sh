@@ -23,6 +23,7 @@ capture targeted "$api?pipeline_tag=automatic-speech-recognition&search=ziryab&f
 capture broad "$api?pipeline_tag=automatic-speech-recognition&filter=gguf&gated=false&limit=30&full=true&cardData=true"
 for lane in 'apps=transcribe.cpp' 'filter=transcribe.cpp' 'filter=ar&filter=gguf' 'filter=ary' 'author=handy-computer'; do
     capture "$lane" "$api?pipeline_tag=automatic-speech-recognition&$lane&limit=5&full=true" || continue
+    [[ -s "$lane.json" ]] || continue
     jq -r '.[].id' "$lane.json"
 done
 capture projection "$api?search=ziryab&expand=tags&expand=sha&expand=cardData" || true
