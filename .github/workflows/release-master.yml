@@ -1,0 +1,15 @@
+name: Release Stable
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  release:
+    uses: ./.github/workflows/release.yml
+    with:
+      channel: stable
+    secrets: inherit

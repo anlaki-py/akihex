@@ -5,9 +5,8 @@ local dictation app. A floating bubble records; Hex's own speech engine
 transcribes on the phone; the text goes into whatever field you're typing in.
 After a one-time model download, nothing you say leaves the phone.
 
-This is a fork, not a release by Hex's authors. Everything Android lives in
-`android/`; no file outside it changes, so `git merge upstream/dev` stays
-clean.
+This unofficial fork builds independently of the desktop Hex checkout.
+App sources and resources live under `android/`. GitHub Actions handles builds and releases.
 
 ## Install
 
@@ -15,7 +14,7 @@ Requirements: an arm64 Android phone on Android 11 or later, about 1.5 GB
 free, and 2 GB of RAM to spare. Phones from 2021 on are fastest. Older ones
 work, more slowly.
 
-1. Download `hex-android-<version>.apk` and open it. Allow your browser or
+1. Download `hex-android-v<version>-arm64-v8a.apk` and open it. Allow your browser or
    file manager to install apps when Android asks.
 2. Open Hex and follow **Set up**: microphone, notifications, accessibility,
    battery, and the speech model (731 MB, use Wi-Fi).
@@ -46,16 +45,16 @@ work, more slowly.
 
 To check the APK's signature before installing, compare the SHA-256
 certificate digest published with the release against
-`apksigner verify --print-certs hex-android-<version>.apk`.
+`apksigner verify --print-certs hex-android-v<version>-arm64-v8a.apk`.
 
 ## What it reuses from Hex
 
 | Part | Source in Hex | How |
 |---|---|---|
-| Speech engine | Hex's `transcribe.cpp` fork, the rev pinned in `../Cargo.toml` | `transcribe-cpp` crate, built with the NDK |
+| Speech engine | Hex's `transcribe.cpp` fork, pinned in `core/Cargo.toml` | `transcribe-cpp` crate, built with the NDK |
 | Model | Parakeet Unified English 0.6B Q8_0 (`src/transcription/artifacts.rs`) | Same Hugging Face revision and SHA-256 |
 | Vocabulary biasing | Parakeet rescoring in Hex's engine fork | Same term limit (64) and boost levels as `src/dictation/vocabulary.rs` |
-| Text steps | `src/dictation/{spoken_formatting,spoken_symbols,filler_words,text_replacements}.rs` | Compiled directly with `#[path]`; their tests run here too |
+| Text steps | `src/dictation/{spoken_formatting,spoken_symbols,filler_words,text_replacements}.rs` | Kept with their tests in `core/src/dictation/` |
 | Look | Rune's Inter and IBM Plex Mono, colours sampled from `tests/golden/`, row icons from `src/rune_ui/icons.rs`, the mark from `app/AppIcon.icon` | `tools/icons-from-hex.py`; tokens and pieces in `Ui.kt` |
 | Bubble | Dot scope (`src/rune_hud/dot_scope.rs`): braided traces, palette, Tuning defaults | `DotScope.kt` |
 
@@ -77,8 +76,7 @@ android/
 │   ├── Vocabulary               terms and sync with desktop Hex
 │   └── MainActivity, Ui, Sheet  settings in desktop Hex's design
 ├── tools/             icons-from-hex.py, hex-vocab-sync (+ systemd unit)
-├── build-core.sh      builds the core's two CPU variants
-└── release.sh         signed release APK into dist/
+└── build-core.sh      builds the core's two CPU variants
 ```
 
 - **Microphone:** Android lets an app use the microphone from the
@@ -125,58 +123,60 @@ ln -s "$PWD/android/tools/hex-vocab-sync.service" ~/.config/systemd/user/
 systemctl --user enable --now hex-vocab-sync
 ```
 
-## Build
+## Builds and releases
 
-Prerequisites:
+Use [GitHub Actions](https://github.com/anlaki-py/hex/actions) for builds
+and tests. **CI** runs on Android and automation changes pushed to
+`master` or `beta`, on pull requests targeting either branch, and on manual
+dispatch. It runs Android lint, Android unit tests, Rust tests and the
+vocabulary sync self-test. Download `hex-debug-arm64-v8a` from a successful
+CI run for a debug APK.
 
-- Android SDK with platform 36, build-tools, platform-tools and NDK
-  30.0.16248370. `env.sh` expects `~/Android/Sdk`; set `ANDROID_HOME`
-  otherwise.
-- Rust with the `aarch64-linux-android` target, `cargo-ndk`, CMake, Ninja,
-  and JDK 17 or newer.
-- Machine-specific paths (another SDK, a separate `RUSTUP_HOME`) go in
-  `android/env.local.sh`, which `env.sh` reads and git ignores.
+### Release setup
 
-```sh
-cd android
-. ./env.sh
-./gradlew assembleDebug        # builds the core first; -PskipCore reuses jniLibs/
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
+Configure the following GitHub Actions secrets in this repository. Use
+the original Hex signing key so existing installations can upgrade.
 
-The core needs the whole fork checked out, because it compiles Hex's own
-text-step files.
+- `KEYSTORE_BASE64` holds the Base64-encoded Android keystore.
+- `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` select and unlock the key.
+- `GRADLE_CACHE_ENCRYPTION_KEY` is optional for Gradle caching.
 
-Tests and checks:
+Keep both channel workflows on the default branch and on their respective
+release branches. A push never creates a tag or publishes a release.
 
-```sh
-(cd core && cargo test --release)                 # includes Hex's own text-step tests
-(cd core && cargo run --release --example smoke -- MODEL.gguf CLIP.wav "Term=sounds,like")
-./gradlew lintDebug -PskipCore
-```
+### Manual release channels
 
-To test insertion without speaking, focus a field on the phone and run:
+The workflows read `baseVersion` from `app/build.gradle.kts` and select the
+next patch after the highest matching stable tag, starting at zero. Both
+channels use seconds since 2024-01-01 UTC as the Android version code.
 
-```sh
-adb shell "am broadcast -a app.hexforandroid.TEST_INSERT -n app.hexforandroid/.TestInsert --es text 'hello there'"
-```
+- **Release Beta** runs only on `beta`. It publishes a prerelease such as
+  `v0.2.0-beta.1` and increments the beta number for the same patch.
+  It reads the `## [Unreleased]` section of [CHANGELOG.md](../CHANGELOG.md).
+- **Release Stable** runs only on `master`. It publishes a stable release
+  such as `v0.2.0`. Prepare a matching dated heading such as
+  `## [0.2.0] - 2026-12-20` before dispatch.
 
-Only adb can send this: the receiver requires the `DUMP` permission, which
-apps can't hold.
-
-Release: `./release.sh` signs with the keystore named in `release.sh` and
-copies the APK to `dist/`.
+Both channels reject missing or empty notes, rerun lint and tests, build
+the two native libraries and verify the signed ARM64 APK before tagging.
+Each release includes the APK, `checksums-sha256.txt` and
+`release-metadata.json`. The metadata records the signing certificate
+digest, download URL, file size, checksum and changelog text. A failed
+release workflow opens a GitHub issue.
 
 ## Updating from upstream
 
-```sh
-git fetch upstream && git merge upstream/dev
-```
+Compare the four modules in `core/src/dictation/` with upstream Hex's
+`src/dictation/` and port relevant changes with their tests. Keep both
+`transcribe-cpp` revisions in `core/Cargo.toml` in sync and update
+`core/Cargo.lock` when changing the engine.
 
-If upstream moves the `transcribe.cpp` pin in `../Cargo.toml`, copy the new
-rev into `core/Cargo.toml`, because a `[patch]` doesn't cross workspaces. If
-one of the four text-step files starts depending on other Hex modules, the
-core build fails, and the fix goes in `core/src/dictation.rs`.
+The app includes the generated vector drawables. To refresh them from a
+separate Hex checkout, run the following from `android/`.
+
+```sh
+tools/icons-from-hex.py /path/to/hex/src/rune_ui/icons.rs
+```
 
 ## Licences
 

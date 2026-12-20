@@ -5,3 +5,4 @@ core/target/
 app/src/main/jniLibs/
 dist/
 env.local.sh
+.kotlin/

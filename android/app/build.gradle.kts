@@ -2,6 +2,8 @@ plugins {
     id("com.android.application")
 }
 
+val baseVersion = "0.2"
+
 android {
     namespace = "app.hexforandroid"
     compileSdk = 36
@@ -11,20 +13,18 @@ android {
         applicationId = "app.hexforandroid"
         minSdk = 30
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 3
+        versionName = providers.gradleProperty("versionName").getOrElse("$baseVersion.0")
         ndk { abiFilters += "arm64-v8a" }
     }
 
-    // Release signing comes from the environment (android/release.sh reads the
-    // keystore password from the keyring). Without it, release is unsigned.
-    val keystore = System.getenv("HEX_RELEASE_KEYSTORE")
+    val keystore = System.getenv("KEYSTORE_FILE")
     if (keystore != null) {
         signingConfigs.create("release") {
             storeFile = file(keystore)
-            storePassword = System.getenv("HEX_RELEASE_PASSWORD")
-            keyAlias = System.getenv("HEX_RELEASE_ALIAS") ?: "hex"
-            keyPassword = System.getenv("HEX_RELEASE_PASSWORD")
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KEY_ALIAS")
+            keyPassword = System.getenv("KEY_PASSWORD")
         }
     }
 
@@ -45,14 +45,13 @@ android {
 // libhexcore.so comes from ../core through cargo-ndk. Pass -PskipCore to
 // package whatever jniLibs already holds.
 val buildCore by tasks.registering(Exec::class) {
-    description = "Builds Hex's Rust core for arm64-v8a (three CPU variants)"
+    description = "Builds Hex's Rust core for arm64-v8a (two CPU variants)"
     workingDir = rootProject.projectDir
     commandLine("bash", rootProject.file("build-core.sh").absolutePath)
     onlyIf { !project.hasProperty("skipCore") }
     // Up to date unless the core, Hex's text steps or the script changed.
     inputs.dir(rootProject.file("core/src"))
     inputs.files(rootProject.file("core/Cargo.toml"), rootProject.file("core/Cargo.lock"), rootProject.file("core/build.rs"), rootProject.file("build-core.sh"))
-    inputs.dir(rootProject.file("../src/dictation"))
     outputs.dir(file("src/main/jniLibs"))
 }
 tasks.named("preBuild") { dependsOn(buildCore) }

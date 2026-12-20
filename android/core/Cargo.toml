@@ -19,14 +19,11 @@ regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-# The same engine Hex pins in ../../Cargo.toml (Parakeet vocabulary rescoring
-# lives only in this fork). Keep the two revs equal: a `[patch]` in Hex's
-# workspace never reaches this one.
+# Keep both crates on the same Hex fork revision for Parakeet vocabulary rescoring.
 [patch.crates-io]
 transcribe-cpp = { git = "https://github.com/anomalyco/transcribe.cpp", rev = "bcb639faa4c74a2300ba19e30360cb2355b1663a" }
 transcribe-cpp-sys = { git = "https://github.com/anomalyco/transcribe.cpp", rev = "bcb639faa4c74a2300ba19e30360cb2355b1663a" }
 
-# Its own workspace, so Hex's root workspace neither claims nor builds it.
 [workspace]
 
 [profile.release]
