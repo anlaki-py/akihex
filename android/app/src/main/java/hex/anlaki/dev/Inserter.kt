@@ -15,17 +15,21 @@ import android.widget.Toast
 
 /** Where a finished dictation goes. */
 object Delivery {
-    fun deliver(context: Context, text: String) {
+    fun deliver(context: Context, text: String, fromAssistant: Boolean = false) {
         val service = HexAccessibilityService.instance
-        val outcome = if (service != null) Inserter.insert(service, text, Settings(context).insertMode) else Inserter.copy(context, text)
-        val message = when (outcome) {
-            Inserter.Outcome.Inserted, Inserter.Outcome.Pasted -> return
-            Inserter.Outcome.Refused -> "This field didn't accept the text. It's on the clipboard"
-            Inserter.Outcome.Copied ->
-                if (service == null) "Copied. Turn on Hex's accessibility service to paste into apps"
-                else "Hex couldn't find the text field. It's on the clipboard"
+        val outcome = if (service == null) {
+            Inserter.copy(context, text)
+        } else {
+            try {
+                Inserter.insert(service, text, Settings(context).insertMode, fromAssistant)
+            } catch (e: IllegalStateException) {
+                // A service or editor can disconnect as the assistant closes.
+                Inserter.copy(context, text)
+            }
         }
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        if (outcome == Inserter.Outcome.Copied || outcome == Inserter.Outcome.Refused) {
+            Toast.makeText(context, "Text copied to clipboard", Toast.LENGTH_SHORT).show()
+        }
     }
 }
 
@@ -42,11 +46,18 @@ object Inserter {
 
     private const val TAG = "HexInsert"
 
-    fun insert(service: HexAccessibilityService, text: String, mode: String): Outcome {
+    fun insert(service: HexAccessibilityService, text: String, mode: String, fromAssistant: Boolean = false): Outcome {
+        // The assistant can start anywhere. Never fall back to a previously edited
+        // field or an editor in a different window when there is no current field.
+        val current = if (fromAssistant) {
+            val root = service.windows.firstOrNull { it.isFocused && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }?.root
+            root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isVisibleToUser && takesText(it) }
+                ?: return copy(service, text)
+        } else null
         // Type it the way a keyboard does: works in browsers, web views and
         // Compose fields that offer no set-text action, and keeps the clipboard.
         if (mode == "auto" && Build.VERSION.SDK_INT >= 33 && type(service, text)) return Outcome.Inserted
-        val node = focusedField(service)
+        val node = current ?: focusedField(service)
         if (node == null) {
             Log.i(TAG, "no field found; ${describe(service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT))}")
             return copy(service, text)

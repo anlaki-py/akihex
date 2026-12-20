@@ -8,6 +8,8 @@
 
 ### Added
 
+- Choose Hex as your digital assistant. Use your phone’s assistant shortcut to start dictating and tap the bubble to stop.
+- Dictate without Accessibility to copy text to the clipboard. Enable Accessibility for automatic insertion and the optional persistent bubble.
 - Turn on Lowercase output in Clean-up to lowercase all dictated text, including replacements.
 - Choose a release APK for ARM64 or x86_64. If unsure, download the universal release APK.
 - Install the universal debug APK alongside the regular app for troubleshooting.

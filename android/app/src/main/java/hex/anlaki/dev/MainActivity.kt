@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     private lateinit var statusLine: TextView
     private lateinit var statusAction: LinearLayout
     private lateinit var setupSection: View
+    private lateinit var activationCard: Ui.Card
     private lateinit var setupCard: Ui.Card
     private lateinit var stage: DotScope
     private lateinit var vocabularyValue: TextView
@@ -155,6 +156,10 @@ class MainActivity : Activity() {
         }
         root.addView(setupSection)
 
+        activationCard = ui.card()
+        root.addView(ui.section("Activation · choose one or both"))
+        root.addView(activationCard)
+
         // Bubble: what it looks like and when it shows.
         root.addView(ui.section("Bubble"))
         stage = DotScope(this).apply {
@@ -183,7 +188,7 @@ class MainActivity : Activity() {
                 settings.bubbleSize = it
                 restyle()
             }))
-            row(ui.row("Show", below = ui.segmented(
+            row(ui.row("Show accessibility bubble", below = ui.segmented(
                 listOf("keyboard" to "While typing", "always" to "Always"), settings.bubbleVisibility,
             ) {
                 settings.bubbleVisibility = it
@@ -288,14 +293,19 @@ class MainActivity : Activity() {
         if (!::footer.isInitialized) return
         val t = ui.t
         val state = Dictation.state
-        val missing = setupSteps().filterNot { it.done() }
+        val activation = Activation(isHexAssistant(), accessibilityOn())
+        val missing = setupSteps(activation).filterNot { it.done() }
+        val ready = missing.isEmpty() && activation.configured
+        showActivation(activation)
 
         val (dot, title, line) = when {
             state.phase == Dictation.Phase.Loading -> Triple(t.accent, "Starting", "Loading the speech model…")
             state.phase == Dictation.Phase.Recording && !Dictation.previewing -> Triple(t.danger, "Listening", "Tap the bubble to stop")
             state.phase == Dictation.Phase.Transcribing && !Dictation.previewing -> Triple(t.accent, "Transcribing", "")
-            DictationService.running -> Triple(t.success, "On", "Tap the bubble, or hold it to talk")
+            !activation.configured -> Triple(t.faint, "Set up Hex", "Choose Digital assistant or Accessibility below")
             missing.isNotEmpty() -> Triple(t.faint, "Off", "Finish setting up below")
+            DictationService.running && activation.accessibility -> Triple(t.success, "Bubble on", "Tap the bubble, or hold it to talk")
+            activation.assistant -> Triple(t.success, "Assistant ready", "Use your phone’s assistant shortcut to dictate")
             else -> Triple(t.faint, "Off", "Turn on to show the bubble")
         }
         statusDot.background = ui.rounded(dot, 4f)
@@ -304,10 +314,12 @@ class MainActivity : Activity() {
         statusLine.text = message
         statusLine.visibility = if (message.isEmpty()) View.GONE else View.VISIBLE
         statusAction.removeAllViews()
-        statusAction.addView(
-            if (DictationService.running) ui.button("Turn off") { DictationService.stop(this); later { refresh() } }
-            else ui.button("Turn on", primary = missing.isEmpty()) { turnOn() },
-        )
+        if (DictationService.running) {
+            statusAction.addView(ui.button("Turn off bubble") { DictationService.stop(this); later { refresh() } })
+        } else if (activation.canShowBubble && ready) {
+            statusAction.addView(ui.button("Turn on bubble", primary = true) { turnOn() })
+        }
+        statusAction.visibility = if (statusAction.childCount == 0) View.GONE else View.VISIBLE
 
         setupCard.removeAllViews()
         missing.forEach { step -> setupCard.row(step.row()) }
@@ -369,7 +381,8 @@ class MainActivity : Activity() {
 
     private fun turnOn() {
         // Check now, not at the last refresh: setup may have finished meanwhile.
-        if (setupSteps().any { !it.done() }) {
+        val activation = Activation(isHexAssistant(), accessibilityOn())
+        if (!activation.canShowBubble || setupSteps(activation).any { !it.done() }) {
             refresh()
             toast("Finish setting up first")
             return
@@ -391,34 +404,46 @@ class MainActivity : Activity() {
         fun row() = ui.row(title, description, icon, below = ui.button(action) { run() })
     }
 
-    private fun setupSteps(): List<SetupStep> {
-        val accessibility = if (askedAccessibility && Build.VERSION.SDK_INT >= 33) {
-            // Android greys out the accessibility switch of an app installed outside a store.
-            SetupStep("Accessibility", "Greyed out? In App info, open ⋮ › Allow restricted settings", R.drawable.hex_icon_hand, "App info",
-                { accessibilityOn() },
-                {
-                    askedAccessibility = false
-                    startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-                })
-        } else {
-            SetupStep("Accessibility", "Shows the bubble and types for you", R.drawable.hex_icon_hand, "Open",
-                { accessibilityOn() },
-                {
-                    askedAccessibility = true
-                    startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
-                })
+    private fun showActivation(activation: Activation) {
+        activationCard.removeAllViews()
+        val assistantHelp = when {
+            !activation.assistant -> "Choose Hex as your default digital assistant to start recording with your phone’s shortcut."
+            activation.accessibility -> "On · Tap the recording bubble to insert text. If there’s no field, Hex copies it."
+            else -> "On · Tap the recording bubble to copy text to the clipboard."
         }
+        activationCard.row(ui.row("Digital assistant", assistantHelp, R.drawable.hex_icon_mic,
+            below = ui.button("Default apps") {
+                runCatching { startActivity(Intent(AndroidSettings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+                    .onFailure { toast("Open Settings › Apps › Default apps › Digital assistant app") }
+            }))
+        val restricted = !activation.accessibility && askedAccessibility && Build.VERSION.SDK_INT >= 33
+        val accessHelp = when {
+            activation.accessibility -> "On · Dictation goes into the focused field, even when the persistent bubble is off."
+            restricted -> "Greyed out? In App info, open ⋮ › Allow restricted settings."
+            else -> "Enable automatic insertion and the optional persistent bubble."
+        }
+        activationCard.row(ui.row("Accessibility", accessHelp, R.drawable.hex_icon_hand,
+            below = ui.button(if (restricted) "App info" else "Accessibility settings") {
+                askedAccessibility = !restricted
+                if (restricted) {
+                    startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                } else {
+                    startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
+            }))
+    }
+
+    private fun setupSteps(activation: Activation): List<SetupStep> {
         return listOfNotNull(
             SetupStep("Microphone", "Records only while you dictate", R.drawable.hex_icon_mic, "Allow",
                 { checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED },
                 { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) }),
-            if (Build.VERSION.SDK_INT >= 33) SetupStep("Notifications", "Shows when Hex is on", R.drawable.hex_icon_bell, "Allow",
+            if (activation.needsBackgroundSetup && Build.VERSION.SDK_INT >= 33) SetupStep("Notifications", "Shows when Hex is on", R.drawable.hex_icon_bell, "Allow",
                 { checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED },
                 { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2) }) else null,
-            accessibility,
-            SetupStep("Battery", "Keeps Hex ready in the background", R.drawable.hex_icon_zap, "Allow",
+            if (activation.needsBackgroundSetup) SetupStep("Battery", "Keeps Hex ready in the background", R.drawable.hex_icon_zap, "Allow",
                 { getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName) },
-                { startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }),
+                { startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }) else null,
             SetupStep("Speech model",
                 if (downloading != null) "$downloading $downloadProgress%" else "Parakeet Unified English · 731 MB",
                 R.drawable.hex_icon_wave, if (ModelStore.isPresent(this)) "Verify" else "Download",
@@ -530,24 +555,33 @@ class MainActivity : Activity() {
             minLines = 3
             gravity = Gravity.TOP
         }
+        var temporary = false
         lateinit var button: TextView
         button = ui.button("Dictate") {
             when {
-                Dictation.recording -> Dictation.finish { text ->
-                    val at = field.selectionEnd.coerceAtLeast(0)
-                    val current = field.text.toString()
-                    field.text.insert(at, Inserter.spaced(current.substring(0, at), current.substring(at), text))
+                Dictation.recording -> Dictation.finish()
+                !Dictation.micAllowed() || !ModelStore.isVerified(this) -> toast("Set up the microphone and speech model first")
+                !Dictation.previewing -> {
+                    if (!Dictation.armed) {
+                        temporary = true
+                        Dictation.arm(this)
+                    }
+                    Dictation.start { text ->
+                        val at = field.selectionEnd.coerceAtLeast(0)
+                        val current = field.text.toString()
+                        field.text.insert(at, Inserter.spaced(current.substring(0, at), current.substring(at), text))
+                    }
                 }
-                !Dictation.armed -> toast("Turn Hex on first")
-                else -> Dictation.start()
             }
             button.text = if (Dictation.recording) "Stop" else "Dictate"
         }
         sheet.body.addView(field)
-        sheet.actions(listOf(button), listOf(ui.button("Done") {
-            if (Dictation.recording) Dictation.cancel()
-            sheet.dismiss()
-        }))
+        sheet.actions(listOf(button), listOf(ui.button("Done") { sheet.dismiss() }))
+        sheet.setOnDismissListener {
+            if (!AssistantActivity.active) {
+                if (temporary && !DictationService.running) Dictation.disarm() else Dictation.cancel()
+            }
+        }
         sheet.show()
     }
 

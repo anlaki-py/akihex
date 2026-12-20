@@ -50,7 +50,8 @@ object Dictation {
     private var focus: AudioFocusRequest? = null
     /** Bumped on every arm and disarm, so work from an earlier session can't touch the state. */
     private var session = 0
-    private val timeLimit = Runnable { finish { Delivery.deliver(app, it) } }
+    private var delivery: ((String) -> Unit)? = null
+    private val timeLimit = Runnable { finish() }
     /** The start sound waits a moment, so a press that turns into a drag stays silent. */
     private val startSound = Runnable { Sounds.play(app, Sounds.Cue.Start) }
     private var stoppedAt = 0L
@@ -133,7 +134,7 @@ object Dictation {
     fun micAllowed() = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     /** Starts recording; speech captured while the model loads waits for it. Returns false if Hex can't record now. */
-    fun start(): Boolean {
+    fun start(deliver: (String) -> Unit = { Delivery.deliver(app, it) }): Boolean {
         if (!armed || recorder != null || previewing || state.phase == Phase.Transcribing) return false
         if (!micAllowed()) {
             update { copy(message = "Hex needs the microphone permission") }
@@ -146,6 +147,7 @@ object Dictation {
             update { copy(message = e.message) }
             return false
         }
+        delivery = deliver
         recorder = capture
         duck(true)
         main.postDelayed(timeLimit, MAX_RECORDING_MS)
@@ -160,6 +162,7 @@ object Dictation {
     fun cancel() {
         val capture = recorder ?: return
         recorder = null
+        delivery = null
         main.removeCallbacks(timeLimit)
         // Played the start sound already: this was a real recording, not the start of a drag.
         if (main.hasCallbacks(startSound)) main.removeCallbacks(startSound) else Sounds.play(app, Sounds.Cue.Cancel)
@@ -168,10 +171,12 @@ object Dictation {
         update { copy(phase = if (phase == Phase.Off) Phase.Off else idlePhase(), level = 0f) }
     }
 
-    /** Stops recording, transcribes, and calls [deliver] on the main thread with the final text. */
-    fun finish(deliver: (String) -> Unit) {
+    /** Stops recording, transcribes, and calls the recording’s delivery callback on the main thread with the final text. */
+    fun finish() {
+        val deliver = delivery ?: return
         val capture = recorder ?: return
         recorder = null
+        delivery = null
         main.removeCallbacks(timeLimit)
         main.removeCallbacks(startSound)
         val pcm = capture.stop()

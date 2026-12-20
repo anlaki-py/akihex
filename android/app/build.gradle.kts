@@ -67,3 +67,7 @@ val buildCore by tasks.registering(Exec::class) {
     outputs.dir(file("src/main/jniLibs"))
 }
 tasks.named("preBuild") { dependsOn(buildCore) }
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+}

@@ -1,7 +1,8 @@
 # Hex for Android
 
 An unofficial Android port of [Hex](https://github.com/anomalyco/hex).
-Tap or hold a floating bubble to dictate into the current text field.
+Dictate with your phone’s assistant shortcut or a floating bubble.
+Hex copies text to the clipboard or inserts it with Accessibility enabled.
 Speech recognition runs on the phone after a one-time model download.
 
 - [Download an APK](https://github.com/anlaki-py/hex/releases)

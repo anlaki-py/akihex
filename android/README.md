@@ -1,8 +1,8 @@
 # Hex for Android
 
 An unofficial Android port of [Hex](https://github.com/anomalyco/hex), the
-local dictation app. A floating bubble records; Hex's own speech engine
-transcribes on the phone; the text goes into whatever field you're typing in.
+local dictation app. Start dictating with the assistant shortcut or a floating
+bubble. Hex transcribes on the phone and copies or inserts the text.
 After a one-time model download, nothing you say leaves the phone.
 
 This unofficial fork builds independently of the desktop Hex checkout.
@@ -18,15 +18,25 @@ Intel and AMD devices. The universal APK includes both.
 
 1. Download `hex-android-v<version>-universal.apk` and open it. Allow your browser or
    file manager to install apps when Android asks.
-2. Open Hex and follow **Set up**: microphone, notifications, accessibility,
-   battery, and the speech model (731 MB, use Wi-Fi).
-3. **If the accessibility switch is greyed out:** Android restricts that
-   setting for apps installed outside a store. Open App info for Hex, tap ⋮,
-   then **Allow restricted settings**, and try again. Hex's setup row links
-   there.
-4. Tap **Turn on**. The bubble shows while a keyboard is open.
+2. Open Hex, allow microphone access and download the speech model (731 MB).
+3. Under **Activation**, choose either option or both.
 
-**Using the bubble**
+**Digital assistant**
+
+Open **Default apps** and choose Hex as the digital assistant. This replaces
+your previous default. With the phone unlocked, invoke your assistant shortcut
+(for example, hold the power button on supported phones). Recording starts
+immediately. Tap the bubble to finish or hold it to cancel. Hex copies the text
+and shows a confirmation. With Accessibility enabled, Hex first tries to
+insert it into the focused field, even when the persistent bubble is off.
+
+**Accessibility and the persistent bubble**
+
+Enable Hex in **Accessibility settings** for automatic insertion. If the
+switch is greyed out, open App info for Hex, tap ⋮, choose **Allow restricted
+settings** and try again. Finish any remaining setup for notifications and
+battery use, then tap **Turn on bubble** to keep the bubble available while
+typing. Turning off the bubble leaves the assistant shortcut available.
 
 - **Tap:** a tap starts recording; tap again to stop and insert. The rim turns
   coral while Hex is listening.
@@ -69,6 +79,7 @@ transformations, the Silero VAD.
 android/
 ├── core/              Rust cdylib over JNI: engine + text steps
 ├── app/               Kotlin, no AndroidX, no third-party dependencies
+│   ├── AssistantActivity        one foreground recording per assistant shortcut
 │   ├── HexAccessibilityService  owns the bubble (accessibility overlay) and inserts text
 │   ├── Bubble, DotScope         gestures; the Dot scope drawing in four shapes
 │   ├── DictationService         microphone foreground service; keeps the model loaded
@@ -83,7 +94,8 @@ android/
 
 - **Microphone:** Android lets an app use the microphone from the
   background only through a microphone foreground service started while the
-  app is in front. Turning Hex on starts it. If Android stops it later, the
+  app is in front. Turning on the persistent bubble starts it.
+  Assistant dictation runs while the recording window is visible. If Android stops it later, the
   next bubble press briefly opens an invisible activity to start it again.
 - **Insertion:** on Android 13 and later Hex types the dictation through the
   accessibility service's input connection, as a keyboard would, so it works

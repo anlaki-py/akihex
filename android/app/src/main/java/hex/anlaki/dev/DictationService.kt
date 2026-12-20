@@ -76,7 +76,7 @@ class DictationService : Service() {
 
     override fun onDestroy() {
         Dictation.unlisten(listener)
-        if (running) Dictation.disarm()
+        if (running && !AssistantActivity.active) Dictation.disarm()
         running = false
         HexAccessibilityService.instance?.refreshBubble()
         super.onDestroy()
