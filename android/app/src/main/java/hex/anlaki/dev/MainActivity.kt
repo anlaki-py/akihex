@@ -107,7 +107,6 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        pinned = shortcut.isPinned()
         shown = null
         Dictation.listen(listener)
         Vocabulary.listen(vocabularyListener)
@@ -119,10 +118,14 @@ class MainActivity : Activity() {
         super.onWindowFocusChanged(hasFocus)
         // Some launchers show pin confirmation without pausing this activity.
         if (!hasFocus) return
-        val isPinned = shortcut.isPinned()
-        if (isPinned != pinned) {
-            pinned = isPinned
-            refresh()
+        thread(name = "hex-shortcut-status") {
+            val isPinned = shortcut.isPinned()
+            runOnUiThread {
+                if (!isDestroyed && hasWindowFocus() && isPinned != pinned) {
+                    pinned = isPinned
+                    refresh()
+                }
+            }
         }
     }
 
@@ -435,7 +438,11 @@ class MainActivity : Activity() {
         }
         activationCard.row(ui.row("Home screen shortcut", shortcutHelp, R.drawable.hex_icon_wave,
             below = ui.button("Add to home screen") {
-                if (!shortcut.requestPin()) toast("This launcher couldn’t add the shortcut. Try External shortcuts.")
+                thread(name = "hex-pin-shortcut") {
+                    if (!shortcut.requestPin()) runOnUiThread {
+                        toast("This launcher couldn’t add the shortcut. Try External shortcuts.")
+                    }
+                }
             }))
         activationCard.row(ui.row("External shortcuts",
             "Allow other apps to start a visible recording. Select Hex Dictate (DictateActivity) in your shortcut app.",
