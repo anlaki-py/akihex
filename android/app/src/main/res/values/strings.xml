@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Hex for Android</string>
+    <string name="app_name">Hex</string>
+    <string name="shortcut_package" translatable="false">hex.anlaki.dev</string>
     <string name="accessibility_description">Shows Hex\'s dictation bubble over other apps and types what you dictate into the focused text field. Hex reads the focused field only to place the text at your cursor. Speech is transcribed on this phone and nothing is sent anywhere.</string>
     <string name="dictate">Hex Dictate</string>
 </resources>

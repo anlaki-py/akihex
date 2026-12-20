@@ -133,7 +133,7 @@ jobs:
             artifacts/*.apk
             artifacts/checksums-sha256.txt
             artifacts/release-metadata.json
-          name: Hex for Android ${{ needs.version.outputs.tag }}
+          name: Hex ${{ needs.version.outputs.tag }}
           body_path: artifacts/release-notes.md
           generate_release_notes: false
           draft: false

@@ -23,7 +23,7 @@ class AssistantActivity : DictationActivity() {
     override fun canLaunch() = intent.action == Intent.ACTION_ASSIST && isHexAssistant()
 }
 
-/** Android launches a pinned shortcut as the publishing app, so this activity stays private. */
+/** Android launches app shortcuts as the publishing app, so this activity stays private. */
 class PinnedDictationActivity : DictationActivity() {
     override fun canLaunch() = true
 }

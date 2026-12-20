@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The app is now called Hex.
+
+### Added
+
+- Long-press the Hex icon and tap **Hex Dictate** to start dictation on supported launchers.
+
 ## [0.2.0] - 2026-12-20
 
 First stable release of Hex for Android. After a one-time English model download, speech recognition runs offline on your phone.

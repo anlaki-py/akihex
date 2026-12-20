@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Hex Debug</string>
+    <string name="shortcut_package" translatable="false">hex.anlaki.dev.debug</string>
 </resources>
