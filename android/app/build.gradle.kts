@@ -45,14 +45,13 @@ android {
 // libhexcore.so comes from ../core through cargo-ndk. Pass -PskipCore to
 // package whatever jniLibs already holds.
 val buildCore by tasks.registering(Exec::class) {
-    description = "Builds Hex's Rust core for arm64-v8a (three CPU variants)"
+    description = "Builds Hex's Rust core for arm64-v8a (two CPU variants)"
     workingDir = rootProject.projectDir
     commandLine("bash", rootProject.file("build-core.sh").absolutePath)
     onlyIf { !project.hasProperty("skipCore") }
     // Up to date unless the core, Hex's text steps or the script changed.
     inputs.dir(rootProject.file("core/src"))
     inputs.files(rootProject.file("core/Cargo.toml"), rootProject.file("core/Cargo.lock"), rootProject.file("core/build.rs"), rootProject.file("build-core.sh"))
-    inputs.dir(rootProject.file("../src/dictation"))
     outputs.dir(file("src/main/jniLibs"))
 }
 tasks.named("preBuild") { dependsOn(buildCore) }

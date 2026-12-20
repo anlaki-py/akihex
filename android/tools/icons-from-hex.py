@@ -3,15 +3,17 @@
 drawables (res/drawable/hex_icon_<name>.xml), so the app's rows use Hex's
 own icons: a 24 point grid, 1.75 stroke, round caps and joins.
 
-Run from android/: tools/icons-from-hex.py. Only the icons in USED are
-written; add a name here (Hex's constant, lower case) to use another.
+Run from android/: tools/icons-from-hex.py /path/to/hex/src/rune_ui/icons.rs.
+Only icons in USED are written. Add a lowercase Hex constant to import another.
 """
 import pathlib
 import re
 import sys
 
 here = pathlib.Path(__file__).resolve().parent.parent
-source = (here.parent / "src/rune_ui/icons.rs").read_text()
+if len(sys.argv) != 2:
+    sys.exit("usage: icons-from-hex.py /path/to/hex/src/rune_ui/icons.rs")
+source = pathlib.Path(sys.argv[1]).read_text()
 out = here / "app/src/main/res/drawable"
 
 USED = {
@@ -20,11 +22,10 @@ USED = {
 }
 
 blocks = re.findall(r'line_icon!\(\s*([A-Z_]+)\s*,\s*"([^"]+)"\s*,\s*\[(.*?)\]\s*\)', source, re.S)
-if not blocks:
-    sys.exit("no line_icon! blocks found")
-for stale in out.glob("hex_icon_*.xml"):
-    stale.unlink()
 blocks = [b for b in blocks if b[0].lower() in USED]
+missing = USED - {b[0].lower() for b in blocks}
+if missing:
+    sys.exit("missing icons: " + ", ".join(sorted(missing)))
 for constant, _name, body in blocks:
     paths = re.findall(r'"([^"]*)"', body)
     xml = [

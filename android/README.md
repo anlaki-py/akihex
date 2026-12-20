@@ -5,9 +5,8 @@ local dictation app. A floating bubble records; Hex's own speech engine
 transcribes on the phone; the text goes into whatever field you're typing in.
 After a one-time model download, nothing you say leaves the phone.
 
-This is a fork, not a release by Hex's authors. Everything Android lives in
-`android/`; no file outside it changes, so `git merge upstream/dev` stays
-clean.
+This unofficial fork builds independently of the desktop Hex checkout.
+All app sources, resources and build scripts live under `android/`.
 
 ## Install
 
@@ -52,10 +51,10 @@ certificate digest published with the release against
 
 | Part | Source in Hex | How |
 |---|---|---|
-| Speech engine | Hex's `transcribe.cpp` fork, the rev pinned in `../Cargo.toml` | `transcribe-cpp` crate, built with the NDK |
+| Speech engine | Hex's `transcribe.cpp` fork, pinned in `core/Cargo.toml` | `transcribe-cpp` crate, built with the NDK |
 | Model | Parakeet Unified English 0.6B Q8_0 (`src/transcription/artifacts.rs`) | Same Hugging Face revision and SHA-256 |
 | Vocabulary biasing | Parakeet rescoring in Hex's engine fork | Same term limit (64) and boost levels as `src/dictation/vocabulary.rs` |
-| Text steps | `src/dictation/{spoken_formatting,spoken_symbols,filler_words,text_replacements}.rs` | Compiled directly with `#[path]`; their tests run here too |
+| Text steps | `src/dictation/{spoken_formatting,spoken_symbols,filler_words,text_replacements}.rs` | Kept with their tests in `core/src/dictation/` |
 | Look | Rune's Inter and IBM Plex Mono, colours sampled from `tests/golden/`, row icons from `src/rune_ui/icons.rs`, the mark from `app/AppIcon.icon` | `tools/icons-from-hex.py`; tokens and pieces in `Ui.kt` |
 | Bubble | Dot scope (`src/rune_hud/dot_scope.rs`): braided traces, palette, Tuning defaults | `DotScope.kt` |
 
@@ -144,9 +143,6 @@ cd android
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The core needs the whole fork checked out, because it compiles Hex's own
-text-step files.
-
 Tests and checks:
 
 ```sh
@@ -169,14 +165,17 @@ copies the APK to `dist/`.
 
 ## Updating from upstream
 
-```sh
-git fetch upstream && git merge upstream/dev
-```
+Compare the four modules in `core/src/dictation/` with upstream Hex's
+`src/dictation/` and port relevant changes with their tests. Keep both
+`transcribe-cpp` revisions in `core/Cargo.toml` in sync and update
+`core/Cargo.lock` when changing the engine.
 
-If upstream moves the `transcribe.cpp` pin in `../Cargo.toml`, copy the new
-rev into `core/Cargo.toml`, because a `[patch]` doesn't cross workspaces. If
-one of the four text-step files starts depending on other Hex modules, the
-core build fails, and the fix goes in `core/src/dictation.rs`.
+The app includes the generated vector drawables. To refresh them from a
+separate Hex checkout, run the following from `android/`.
+
+```sh
+tools/icons-from-hex.py /path/to/hex/src/rune_ui/icons.rs
+```
 
 ## Licences
 
