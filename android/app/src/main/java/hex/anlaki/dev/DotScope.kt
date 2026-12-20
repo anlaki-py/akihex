@@ -19,6 +19,14 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/** Vertical room for dot centers at one column of an inset capsule.
+ * u runs from -1 to 1 across the dot field, including both tips. */
+internal fun pillHalfSpan(u: Float, halfWidth: Float, radius: Float): Float {
+    val fromTip = (1f - abs(u)) * halfWidth
+    if (fromTip >= radius) return radius
+    return sqrt(max(0f, fromTip * (2f * radius - fromTip)))
+}
+
 /** The bubble's outline. Pill is desktop Hex's HUD; the others suit a phone's edge. */
 enum class BubbleShape(val label: String, val icon: Int) {
     Circle("Circle", R.drawable.hex_shape_circle),
@@ -182,7 +190,7 @@ class DotScope(context: Context) : View(context) {
         if (live > 0.01f) {
             // Recording: a coral rim that breathes, so a tap shows it took even in silence.
             val pulse = 0.75f + 0.25f * sin(now / 1000f * 2 * PI.toFloat() * 1.1f)
-            livePaint.strokeWidth = 5f * density * magnify
+            livePaint.strokeWidth = 2 * LIVE_RIM * density * magnify
             livePaint.color = Color.argb((255 * live * pulse).toInt(), (coral[0] * 255).toInt(), (coral[1] * 255).toInt(), (coral[2] * 255).toInt())
             canvas.drawPath(outline, livePaint)
         }
@@ -193,12 +201,17 @@ class DotScope(context: Context) : View(context) {
         val pitch = PITCH * density * magnify
         val inset = pitch * 1.1f
         // The field spans the plate's inner box; rows are odd so a trace has a middle row.
-        val innerW = plate.width() - 2 * (if (shape == BubbleShape.Pill) plate.height() * 0.35f else inset)
-        val innerH = plate.height() - 2 * inset
+        val pill = shape == BubbleShape.Pill
+        // Leave room for the visible half of the stroke and a fully lit dot.
+        val margin = if (pill) (LIVE_RIM + DOT * 1.2f + 0.5f) * density * magnify else inset
+        val innerW = plate.width() - 2 * margin
+        val innerH = plate.height() - 2 * margin
         val columns = max(3, (innerW / pitch).toInt() + 1)
         val rows = ((innerH / pitch).toInt() + 1).let { if (it % 2 == 0) it - 1 else it }.coerceAtLeast(3)
         if (dots.size != columns * rows) dots = FloatArray(columns * rows)
-        val x0 = plate.centerX() - (columns - 1) * pitch / 2
+        // Fit the outermost columns exactly to both tips as the width animates.
+        val spacing = if (pill) innerW / (columns - 1) else pitch
+        val x0 = plate.centerX() - (columns - 1) * spacing / 2
         val y0 = plate.centerY() - (rows - 1) * pitch / 2
         val decay = exp(-dt / PHOSPHOR)
         val processing = phase == Dictation.Phase.Transcribing || phase == Dictation.Phase.Loading
@@ -211,14 +224,19 @@ class DotScope(context: Context) : View(context) {
 
         for (c in 0 until columns) {
             val u = (c / (columns - 1f)) * 2 - 1 // -1..1
+            val x = x0 + c * spacing
+            val span = if (pill) pillHalfSpan(u, innerW / 2, innerH / 2) else 0f
+            // Bend both strands back toward the center row around each cap.
+            val taper = if (pill) span / (innerH / 2) else 1f
             // The voice travels out from the middle at history_speed.
             val amplitude = max(sampleHistory(abs(u) * travel / HISTORY_SPEED) * 0.82f, processingAmplitude)
-            val a = amplitude * sin(PI.toFloat() * HELIX * u + braid)
+            val a = amplitude * taper * sin(PI.toFloat() * HELIX * u + braid)
             val flow = if (beamAt >= 0) exp(-((u + 1) / 2 - beamAt).let { it * it } / (2 * 0.1f * 0.1f)) else 0f
             for (r in 0 until rows) {
-                val x = x0 + c * pitch
                 val y = y0 + r * pitch
-                if (!inside(x, y, inset * 0.55f)) continue
+                if (pill) {
+                    if (abs(r - rows / 2) * pitch > span) continue
+                } else if (!inside(x, y, inset * 0.55f)) continue
                 val v = (r / (rows - 1f)) * 2 - 1 // -1..1
                 val l1 = exp(-((v - a) * (v - a)) / (2 * sigma * sigma))
                 val l2 = exp(-((v + a) * (v + a)) / (2 * sigma * sigma))
@@ -346,6 +364,7 @@ class DotScope(context: Context) : View(context) {
         const val PROCESSING_WIDTH = 96f
         /** Room around the plate for its shadow, dp. */
         const val PAD = 6f
+        private const val LIVE_RIM = 2.5f
         private const val PITCH = 3.1f
         private const val DOT = 0.9f
 
