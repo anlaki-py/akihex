@@ -70,7 +70,7 @@ class HexAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         main.removeCallbacks(hideLater)
         // An assistant recording has its own stop control.
-        if (!DictationActivity.active) Dictation.cancel()
+        if (!ForegroundDictation.active) Dictation.cancel()
         pending.cancel()
         // A temporary disconnect or update is not an explicit Turn off.
         if (DictationService.running) stopService(Intent(this, DictationService::class.java))
@@ -92,7 +92,7 @@ class HexAccessibilityService : AccessibilityService() {
     fun refreshBubble() {
         val bubble = bubble ?: return
         main.removeCallbacks(hideLater)
-        if (DictationActivity.active) bubble.hide()
+        if (ForegroundDictation.active) bubble.hide()
         else if (bubbleWanted()) bubble.show()
         // Windows change mid-animation, when the keyboard can briefly look
         // closed: hide only once it has stayed closed for a moment.

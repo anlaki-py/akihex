@@ -51,9 +51,13 @@ activity, just as tapping the regular akiHex icon does.
 Open **Default apps** and choose akiHex as the digital assistant. This replaces
 your previous default. With the phone unlocked, invoke your assistant shortcut
 (for example, hold the power button on supported phones). Recording starts
-immediately. Pause or tap the bubble to finish, or hold it to cancel. akiHex copies the text
-and shows a confirmation. With Accessibility enabled, akiHex first tries to
-insert it into the focused field, even when the persistent bubble is off.
+immediately. Pause or tap the bubble to finish, or hold it to cancel. On Android 12
+and later, the assistant window keeps the current editor and keyboard focused.
+With Accessibility enabled, akiHex inserts at the cursor even when the persistent
+bubble is off. If the editor is unavailable, akiHex copies the transcript.
+If you selected akiHex as the assistant before this update, switch to another
+default assistant and then select akiHex again to enable the new window.
+On Android 11, use the persistent bubble for dictation that keeps the editor focused.
 
 **Accessibility and the persistent bubble**
 
@@ -147,7 +151,8 @@ transformations, the Silero VAD.
 android/
 ├── core/              Rust cdylib over JNI: engine + text steps
 ├── app/               Kotlin, no AndroidX, no third-party dependencies
-│   ├── DictationActivity        foreground recording for the assistant and shortcuts
+│   ├── DictationActivity        foreground recording for app shortcuts
+│   ├── HexAssistantService      system assistant window that preserves editor focus
 │   ├── HexAccessibilityService  owns the bubble (accessibility overlay) and inserts text
 │   ├── Bubble, DotScope         gestures; the Dot scope drawing in four shapes
 │   ├── DictationService         microphone foreground service; keeps the model loaded
@@ -160,11 +165,10 @@ android/
 └── build-core.sh      builds the core's two CPU variants
 ```
 
-- **Microphone:** Android lets an app use the microphone from the
-  background only through a microphone foreground service started while the
-  app is in front. Turning on the persistent bubble starts it.
-  Assistant dictation runs while the recording window is visible. If Android stops it later, the
-  next bubble press briefly opens an invisible activity to start it again.
+- **Microphone** access for the persistent bubble uses a microphone foreground
+  service started while akiHex is in front. If Android stops the service, the next
+  bubble press briefly opens an invisible activity to start it again. Assistant
+  dictation records while Android's voice interaction session is visible.
 - **Insertion:** on Android 13 and later akiHex types the dictation through the
   accessibility service's input connection, as a keyboard would, so it works
   in browser address bars, web pages and Compose apps and keeps your

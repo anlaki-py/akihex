@@ -85,7 +85,7 @@ class DictationService : Service() {
         Dictation.unlisten(listener)
         val wasRunning = running
         running = false
-        if (wasRunning && !DictationActivity.active) Dictation.disarm()
+        if (wasRunning && !ForegroundDictation.active) Dictation.disarm()
         HexAccessibilityService.instance?.refreshBubble()
         super.onDestroy()
     }

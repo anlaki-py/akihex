@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ requires a recognitionService value but does not use it. On Android 11,
+     the service is disabled so akiHex cannot replace the system speech recognizer. -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="hex.anlaki.dev.HexAssistantSessionService"
+    android:recognitionService="unused"
+    android:supportsAssist="true" />

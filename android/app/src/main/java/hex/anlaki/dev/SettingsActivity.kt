@@ -473,6 +473,8 @@ class SettingsActivity : Activity() {
             }.apply { contentDescription = "Allow external shortcuts" }))
         val assistantHelp = when {
             !activation.assistant -> "Choose akiHex as your default digital assistant to start recording with your phone’s shortcut."
+            resources.getBoolean(R.bool.assistant_session_supported) && !usesAssistantWindow() ->
+                "To keep the text field focused, switch to another default assistant, then select akiHex again."
             activation.accessibility -> "On · Tap the recording bubble to insert text. If there’s no field, akiHex copies it."
             else -> "On · Tap the recording bubble to copy text to the clipboard."
         }
@@ -705,7 +707,7 @@ class SettingsActivity : Activity() {
         sheet.actions(listOf(button), listOf(ui.button("Done") { sheet.dismiss() }))
         sheet.setOnDismissListener {
             Dictation.unlisten(reflectRecording)
-            if (!DictationActivity.active) {
+            if (!ForegroundDictation.active) {
                 if (temporary && !DictationService.running) Dictation.disarm() else Dictation.cancel()
             }
         }

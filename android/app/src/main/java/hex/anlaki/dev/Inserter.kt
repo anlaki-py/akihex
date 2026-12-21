@@ -11,17 +11,25 @@ import android.text.SpannableStringBuilder
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 
 /** Where a finished dictation goes. */
 object Delivery {
-    fun deliver(context: Context, text: String, fromAssistant: Boolean = false) {
+    fun deliver(context: Context, text: String, fromAssistant: Boolean = false) = deliver(context, text) { service ->
+        Inserter.insert(service, text, Settings(context).insertMode, fromAssistant)
+    }
+
+    internal fun deliverToAssistantTarget(context: Context, text: String, target: Inserter.AssistantTarget?) =
+        deliver(context, text) { service -> Inserter.insertAtTarget(service, text, Settings(context).insertMode, target) }
+
+    private fun deliver(context: Context, text: String, insert: (HexAccessibilityService) -> Inserter.Outcome) {
         val service = HexAccessibilityService.instance
         val outcome = if (service == null) {
             Inserter.copy(context, text)
         } else {
             try {
-                Inserter.insert(service, text, Settings(context).insertMode, fromAssistant)
+                insert(service)
             } catch (e: IllegalStateException) {
                 // A service or editor can disconnect as the assistant closes.
                 Inserter.copy(context, text)
@@ -46,18 +54,59 @@ object Inserter {
 
     private const val TAG = "HexInsert"
 
+    internal data class AssistantTarget(
+        val service: HexAccessibilityService,
+        val windowId: Int,
+        val node: AccessibilityNodeInfo?,
+        val editor: EditorInfo?,
+    )
+
+    internal fun assistantTarget(): AssistantTarget? {
+        val service = HexAccessibilityService.instance ?: return null
+        val window = focusedApp(service) ?: return null
+        val root = window.root ?: return null
+        val node = focusedEditor(root)
+        val editor = if (Build.VERSION.SDK_INT >= 33) {
+            service.inputMethod?.currentInputEditorInfo?.takeIf { it.packageName == root.packageName }
+        } else null
+        return if (node != null || editor != null) AssistantTarget(service, window.id, node, editor) else null
+    }
+
+    internal fun insertAtTarget(service: HexAccessibilityService, text: String, mode: String, target: AssistantTarget?): Outcome {
+        if (target == null || target.service !== service) return copy(service, text)
+        val window = focusedApp(service)?.takeIf { it.id == target.windowId } ?: return copy(service, text)
+        val node = window.root?.let(::focusedEditor)
+        if (target.node != null && node != target.node) return copy(service, text)
+        if (mode == "auto" && Build.VERSION.SDK_INT >= 33 && target.editor != null &&
+            service.inputMethod?.currentInputEditorInfo === target.editor && type(service, text)
+        ) return Outcome.Inserted
+        // A keyboard-only target has no captured node to fall back to.
+        return edit(service, text, mode, node?.takeIf { it == target.node })
+    }
+
     fun insert(service: HexAccessibilityService, text: String, mode: String, fromAssistant: Boolean = false): Outcome {
         // The assistant can start anywhere. Never fall back to a previously edited
         // field or an editor in a different window when there is no current field.
         val current = if (fromAssistant) {
-            val root = service.windows.firstOrNull { it.isFocused && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }?.root
-            root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isVisibleToUser && takesText(it) }
+            focusedApp(service)?.root?.let(::focusedEditor)
                 ?: return copy(service, text)
         } else null
         // Type it the way a keyboard does: works in browsers, web views and
         // Compose fields that offer no set-text action, and keeps the clipboard.
         if (mode == "auto" && Build.VERSION.SDK_INT >= 33 && type(service, text)) return Outcome.Inserted
-        val node = current ?: focusedField(service)
+        return edit(service, text, mode, current ?: focusedField(service))
+    }
+
+    private fun focusedApp(service: HexAccessibilityService) =
+        service.windows.firstOrNull { it.isFocused && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+
+    private fun focusedEditor(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return null
+        if (focused.isVisibleToUser && takesText(focused)) return focused
+        return find(focused) { it.isFocused && it.isVisibleToUser && takesText(it) }
+    }
+
+    private fun edit(service: HexAccessibilityService, text: String, mode: String, node: AccessibilityNodeInfo?): Outcome {
         if (node == null) {
             Log.i(TAG, "no field found; ${describe(service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT))}")
             return copy(service, text)

@@ -65,7 +65,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Only System UI may launch the default assistant entry point. -->
+        <!-- Legacy default assistant entry point for Android 11 and existing selections. -->
         <activity
             android:name=".AssistantActivity"
             android:excludeFromRecents="true"
@@ -80,6 +80,25 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".HexAssistantService"
+            android:enabled="@bool/assistant_session_supported"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/voice_interaction" />
+        </service>
+
+        <service
+            android:name=".HexAssistantSessionService"
+            android:enabled="@bool/assistant_session_supported"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
 
         <activity
             android:name=".ArmActivity"

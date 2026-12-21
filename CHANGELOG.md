@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- The digital assistant keeps the text field focused on Android 12 and later so dictation can insert at the cursor.
 - Model downloads now show sizes in MB and fit shorter lists without the large empty space.
 
 ### Added

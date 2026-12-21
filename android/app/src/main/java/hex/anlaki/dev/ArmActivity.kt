@@ -22,7 +22,7 @@ class ArmActivity : Activity() {
             Dictation.unlisten(ready)
             val pending = HexAccessibilityService.instance?.pending
             if (pending != null && pending.consume(token, SystemClock.elapsedRealtime()) &&
-                Settings(this).enabled && !DictationActivity.active && !locked()
+                Settings(this).enabled && !ForegroundDictation.active && !locked()
             ) {
                 if (Dictation.start()) {
                     Dictation.bubbleTouch(pending.touching)
