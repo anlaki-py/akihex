@@ -91,6 +91,14 @@ class HubTest {
         assertTrue(file.url.endsWith("models/a%20b.GGUF"))
     }
 
+    @Test fun sizesUseDecimalMegabytes() {
+        assertEquals("589.6 MB", modelSize(589560608))
+        assertEquals("850.4 MB", modelSize(850423584))
+        assertEquals("1,250 MB", modelSize(1250000000))
+        assertEquals("Size unknown", modelSize(null))
+        assertEquals("<0.1 MB", modelSize(1))
+    }
+
     @Test fun rangesAndLimits() {
         assertEquals(10L, transferLength(200, null, 5, 10, 10))
         assertEquals(5L, transferLength(206, "bytes 5-9/10", 5, 10, 5))
@@ -112,6 +120,11 @@ class HubTest {
             field("tensor")
             return buf.putInt(1).putLong(1).putInt(0).putLong(offset).array()
         }
+        val prefix = model("qwen3_asr").copyOf(80)
+        assertEquals("qwen3_asr", Gguf.architecture(prefix.inputStream()))
+        assertThrows(java.io.EOFException::class.java) { Gguf.inspect(prefix.inputStream(), 256) }
+        assertNull(Gguf.architecture(prefix.copyOf(40).inputStream()))
+        assertThrows(Gguf.Invalid::class.java) { Gguf.architecture(model("deepseek2").inputStream()) }
         assertEquals("qwen3_asr", Gguf.inspect(model("qwen3_asr").inputStream(),256))
         for (bytes in listOf(model("deepseek2"), model("silero_vad"), model("parakeet", 256),
                 model("whisper", count = Long.MAX_VALUE), ByteArray(48))) {

@@ -30,7 +30,21 @@ internal fun HubClient.download(file: Artifact, part: File, progress: (Int) -> U
             val total = remaining?.let { it + have }
             val space = part.parentFile!!.usableSpace - 32L * 1024 * 1024 + start
             check(total == null || total <= space) { "Not enough storage for this download" }
-            response.inputStream.use { input ->
+            response.inputStream.buffered(Gguf.PREFIX).use { input ->
+                // Catch unsupported architectures even if Download beat the background preview.
+                if (have == 0L) {
+                    input.mark(Gguf.PREFIX)
+                    val prefix = ByteArray(Gguf.PREFIX)
+                    var used = 0
+                    while (used < prefix.size) {
+                        ensureActive()
+                        val n = input.read(prefix, used, prefix.size - used)
+                        if (n < 0) break
+                        used += n
+                    }
+                    Gguf.architecture(prefix.inputStream(0, used))
+                    input.reset()
+                }
                 FileOutputStream(part, append).use { output ->
                     val buffer = ByteArray(256 * 1024)
                     while (true) {

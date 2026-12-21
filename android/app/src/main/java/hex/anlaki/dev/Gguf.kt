@@ -44,7 +44,7 @@ internal class Gguf private constructor(input: InputStream) {
         }
     }
 
-    private fun inspectDirectory(size: Long?): String {
+    private fun inspectDirectory(size: Long?, architectureOnly: Boolean = false): String {
         if (int() != 0x46554747 || int() !in 2..3) throw Invalid("Expected a GGUF v2 or v3 speech model")
         val tensors = long()
         val keys = long()
@@ -57,8 +57,10 @@ internal class Gguf private constructor(input: InputStream) {
             when (key) {
                 "general.architecture" -> {
                     if (type != 8 || architecture != null) throw Invalid("Invalid architecture field")
-                    architecture = string()
-                    if (architecture !in speech) throw Invalid("Unsupported speech architecture: $architecture")
+                    val name = string()
+                    if (name !in speech) throw Invalid("Unsupported speech architecture: $name")
+                    if (architectureOnly) return name
+                    architecture = name
                 }
                 "general.alignment" -> {
                     if (type != 4) throw Invalid("Invalid alignment field")
@@ -107,6 +109,15 @@ internal class Gguf private constructor(input: InputStream) {
             "granite_speech", "granite_speech5_ctc", "granite_speech_nar", "medasr", "moonshine",
             "moonshine_streaming", "moss", "parakeet", "qwen3_asr", "sensevoice", "voxtral",
             "voxtral_realtime", "whisper")
+        const val PREFIX = 32 * 1024
+
+        /** A missing early key is inconclusive. Installation always inspects the entire directory. */
+        fun architecture(input: InputStream): String? = try {
+            Gguf(input).inspectDirectory(null, architectureOnly = true)
+        } catch (_: java.io.EOFException) {
+            null
+        }
+
         fun inspect(input: InputStream, size: Long?) = Gguf(input).inspectDirectory(size)
     }
 }

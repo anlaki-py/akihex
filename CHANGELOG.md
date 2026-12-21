@@ -4,11 +4,16 @@
 
 ### Changed
 
+- Download speech models directly. Compatibility checks run automatically, and a progress panel shows each step.
 - The app is now called akiHex.
+
+### Fixed
+
+- Model downloads now show sizes in MB and fit shorter lists without the large empty space.
 
 ### Added
 
-- Browse public Hugging Face speech models by name, language or repository, check GGUF files and install them on your phone.
+- Browse public Hugging Face speech models by name, language or repository and install GGUF files on your phone.
 - Import a compatible GGUF speech model during setup or download the recommended model. Switch models under **Dictation › Speech model**.
 - Turn on **Remove final period** under **Dictation › Clean-up** to skip the trailing period.
 - Long-press the akiHex icon and tap **akiHex Dictate** to start dictation on supported launchers.

@@ -1,7 +1,8 @@
 package hex.anlaki.dev
 
 import android.app.Activity
-import android.widget.LinearLayout
+import android.view.View
+import android.view.inputmethod.EditorInfo
 import java.io.File
 import kotlin.concurrent.thread
 import org.json.JSONArray
@@ -9,10 +10,15 @@ import org.json.JSONObject
 
 /** Hub browsing is scoped to this sheet. Only a confirmed download outlives it. */
 internal class ModelBrowser(private val activity: Activity, private val ui: Ui) {
-    private val sheet = Sheet(activity, ui, "Discover models", listOf(
-        "Searches and downloads go to Hugging Face. Dictation stays on this phone.",
-    ))
-    private val query = ui.field("Name, owner/repo or Hugging Face URL").apply { setSingleLine() }
+    private val sheet = Sheet(activity, ui, "Discover models")
+    private val query = ui.field("Search by name or paste a Hub URL").apply {
+        setSingleLine()
+        imeOptions = EditorInfo.IME_ACTION_SEARCH
+        setOnEditorActionListener { _, action, _ ->
+            if (action == EditorInfo.IME_ACTION_SEARCH) submit()
+            action == EditorInfo.IME_ACTION_SEARCH
+        }
+    }
     private val status = ui.description("")
     private val rows = ui.vertical()
     private var language = ""
@@ -34,7 +40,7 @@ internal class ModelBrowser(private val activity: Activity, private val ui: Ui) 
         worker = null
     }
 
-    private fun <T> run(label: String, work: (HubClient) -> T, success: (T) -> Unit) {
+    private fun <T> run(label: String, retry: (() -> Unit)? = null, work: (HubClient) -> T, success: (T) -> Unit) {
         stop()
         status.text = label
         val request = HubClient(File(activity.cacheDir, "hub"))
@@ -45,7 +51,10 @@ internal class ModelBrowser(private val activity: Activity, private val ui: Ui) 
                 if (client !== request || !sheet.isShowing || activity.isDestroyed) return@runOnUiThread
                 client = null
                 worker = null
-                result.onSuccess(success).onFailure { status.text = it.message ?: "Request failed. Try again." }
+                result.onSuccess(success).onFailure {
+                    status.text = it.message ?: "Request failed. Try again."
+                    if (retry != null) rows.addView(ui.button("Retry") { retry() })
+                }
             }
         }
     }
@@ -59,12 +68,16 @@ internal class ModelBrowser(private val activity: Activity, private val ui: Ui) 
 
     private fun searchControls() {
         controls()
+        sheet.heading("Discover models")
+        sheet.body.addView(ui.description("Search Hugging Face. Dictation stays on your phone."))
+        sheet.body.addView(ui.space(12))
         sheet.body.addView(query)
         sheet.body.addView(ui.space(8))
         sheet.body.addView(ui.segmented(listOf("" to "All", "ar" to "AR", "ary" to "Darija", "fr" to "FR", "en" to "EN"), language) {
             language = it
             submit()
         })
+        sheet.body.addView(ui.space(12))
         sheet.body.addView(status)
         sheet.body.addView(rows)
         sheet.actions(listOf(ui.button("Search", primary = true) { submit() }), listOf(ui.button("Done") { sheet.dismiss() }))
@@ -74,6 +87,7 @@ internal class ModelBrowser(private val activity: Activity, private val ui: Ui) 
     private fun submit() {
         stop()
         query.clearFocus()
+        sheet.window?.insetsController?.hide(android.view.WindowInsets.Type.ime())
         try {
             search = Search(query.text.toString(), language, starterModels)
             renderSearch()
@@ -86,7 +100,7 @@ internal class ModelBrowser(private val activity: Activity, private val ui: Ui) 
 
     private fun loadSearch() {
         val current = search
-        run("Searching…", { hub -> current.load(hub::page) }) { renderSearch() }
+        run("Searching…", work = { hub -> current.load(hub::page) }) { renderSearch() }
     }
 
     private fun renderSearch() {
@@ -94,7 +108,7 @@ internal class ModelBrowser(private val activity: Activity, private val ui: Ui) 
         val results = search.results()
         status.text = listOf(search.notice, when {
             results.isEmpty() -> "No matching public repositories shown"
-            else -> "Select a repository to check its files"
+            else -> "Choose a model to see downloads"
         }).filter { it.isNotEmpty() }.joinToString(" · ")
         val card = ui.card()
         for (item in results) {
@@ -102,18 +116,20 @@ internal class ModelBrowser(private val activity: Activity, private val ui: Ui) 
                 if (worker == null) openRepo(item)
             })
         }
+        rows.addView(ui.space(10))
         rows.addView(card)
         if (search.more) rows.addView(ui.button("Load more") { if (worker == null) loadSearch() })
     }
 
     private fun openRepo(item: HubRepo) {
         controls()
-        sheet.body.addView(ui.text(item.id, 15f, ui.semibold))
+        sheet.heading(item.id.substringAfter('/'))
+        sheet.body.addView(ui.description("By " + item.id.substringBefore('/')))
         sheet.body.addView(status)
         sheet.body.addView(rows)
         sheet.actions(listOf(ui.button("Back") { stop(); searchControls() }),
-            listOf(ui.button("Retry") { openRepo(item) }))
-        run("Reading files…", { hub ->
+            listOf(ui.button("Done") { sheet.dismiss() }))
+        run("Loading downloads…", retry = { openRepo(item) }, work = { hub ->
             val detail = hub.page("$HUB/api/models/" + item.id)
             val model = repo(JSONObject(detail.body)) ?: error("Restricted or non-speech repository")
             val sha = model.sha?.takeIf { it.matches(Regex("[0-9a-f]{40}")) } ?: error("Missing revision")
@@ -137,7 +153,7 @@ internal class ModelBrowser(private val activity: Activity, private val ui: Ui) 
                 if (partial) break
             }
             val note = listOfNotNull("Cached".takeIf { cached }, "Partial list".takeIf { pages.partial || partial },
-                model.info, "Revision " + sha.take(10)).joinToString(" · ")
+                model.info, model.license?.uppercase()).joinToString(" · ")
             note to files.values.toList()
         }) { (note, files) ->
             status.text = note
@@ -146,100 +162,127 @@ internal class ModelBrowser(private val activity: Activity, private val ui: Ui) 
     }
 
     private inner class FileList(val files: List<Artifact>) {
-        private val matched = mutableMapOf<Artifact,String>()
-        private val rejected = mutableMapOf<Artifact,String>()
-        private val unknown = mutableSetOf<Artifact>()
+        private val recognized = mutableSetOf<Artifact>()
+        private val rejected = mutableMapOf<Artifact, String>()
+        private val attempted = mutableSetOf<Artifact>()
         private var strict = false
-        private val filter = ui.field("Quantization or filename")
-        private val maxSize = ui.field("Max MB").apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER }
+        private var count = 6
+        private val filter = ui.field("Filename or quantization").apply { setSingleLine() }
+        private val maxSize = ui.field("Maximum size in MB").apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        }
         private val list = ui.vertical()
-        private val message = ui.description("")
+        private val options = ui.vertical()
+        private val summary = ui.description("")
+        private val labels = files.groupingBy { it.quant }.eachCount()
 
         fun show() {
             if (files.isEmpty()) {
                 rows.addView(ui.description("No GGUF speech files found."))
                 return
             }
-            rows.addView(ui.horizontal {
-                addView(filter, LinearLayout.LayoutParams(0, -2, 2f))
-                addView(maxSize, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(ui.button("Apply") { render() })
+            options.apply {
+                visibility = View.GONE
+                addView(filter)
+                addView(ui.space(8))
+                addView(maxSize)
+                addView(ui.row("Recognized formats only", trailing = ui.switch(false) {
+                    strict = it
+                    render()
+                }))
+                addView(ui.button("Apply filters") {
+                    sheet.window?.insetsController?.hide(android.view.WindowInsets.Type.ime())
+                    visibility = View.GONE
+                    count = 6
+                    render()
+                })
+            }
+            rows.addView(ui.section("Downloads").apply {
+                addView(ui.button("Filters") {
+                    options.visibility = if (options.visibility == View.GONE) View.VISIBLE else View.GONE
+                })
             })
-            rows.addView(ui.row("Matching headers only", "A header match still needs a local engine check.",
-                trailing = ui.switch(false) { strict = it; render() }))
-            rows.addView(message)
+            rows.addView(options)
             rows.addView(list)
+            rows.addView(ui.space(10))
+            rows.addView(summary)
             render()
         }
 
-        fun render() {
-            list.removeAllViews()
+        private fun currentPage(): List<Artifact> {
             val limit = maxSize.text.toString().toDoubleOrNull()?.times(1_000_000)
             val visible = files.filter { it.path.contains(filter.text.toString().trim(), true) &&
-                (limit == null || (it.size != null && it.size <= limit)) }
-            val pending = visible.filter { !it.unsupported && it !in matched && it !in rejected && it !in unknown }
-            val displayed = visible.filter { !strict || it in matched }
-            message.text = if (displayed.isEmpty()) "No files match the current filters" else ""
-            if (pending.isNotEmpty()) list.addView(ui.button("Check headers (" + minOf(4,pending.size) + ")") {
-                checkFiles(pending.take(4))
-            })
-            val card = ui.card()
-            for (file in displayed) {
-                val evidence = when {
-                    file.unsupported -> "Unsupported shard or companion"
-                    file in rejected -> rejected.getValue(file)
-                    file in matched -> "Header match · " + matched.getValue(file)
-                    file in unknown -> "Header unavailable · unverified"
-                    else -> "Unchecked"
-                }
-                val info = listOfNotNull(file.quant, file.size?.let { "$it bytes" } ?: "Size unknown", evidence)
-                val button = when {
-                    file.unsupported || file in rejected -> null
-                    file in pending -> ui.button("Check") { checkFiles(listOf(file)) }
-                    else -> ui.button("Install") { confirm(file) }
-                }
-                card.row(ui.row(file.path, info.joinToString(" · "), below = button))
-            }
-            list.addView(card)
+                (limit == null || (it.size != null && it.size <= limit)) }.sortedBy { it.size ?: Long.MAX_VALUE }
+            return visible
         }
 
-        private fun checkFiles(batch: List<Artifact>) {
-            if (worker != null) return
-            val before = status.text
-            run("Checking headers…", { hub ->
-                batch.associateWith { file ->
-                    try { Result.success(hub.probe(file)) }
-                    catch (e: Gguf.Invalid) { Result.failure(e) }
-                    catch (e: Exception) {
-                        hub.ensureActive()
-                        if (e is HubError && e.code != 416) throw e
-                        Result.success(null)
+        private fun pendingFiles() = currentPage().take(count).filter { !it.unsupported && it !in attempted }
+
+        private fun render() {
+            list.removeAllViews()
+            val visible = currentPage()
+            val page = visible.take(count)
+            val displayed = page.filter { !strict || it in recognized }
+            val card = ui.card()
+            for (file in displayed) {
+                val reason = if (file.unsupported) "Requires multiple files or a different engine" else rejected[file]
+                val title = file.quant?.takeIf { labels[it] == 1 } ?: file.path.removeSuffix(".gguf")
+                val button = if (reason != null) null else ui.button("Download", primary = true) {
+                    confirm(file)
+                }.apply {
+                    minimumHeight = ui.px(44)
+                    contentDescription = "Download $title, ${modelSize(file.size)}"
+                }
+                val detail = listOfNotNull(modelSize(file.size), reason).joinToString(" · ")
+                card.row(ui.row(title, detail, trailing = button))
+            }
+            if (displayed.isNotEmpty()) list.addView(card)
+            if (visible.size > count) list.addView(ui.button("Show more") { count += 6; render() })
+            val pending = pendingFiles()
+            summary.text = when {
+                strict && pending.isNotEmpty() -> "Looking for recognized formats…"
+                displayed.isEmpty() -> "No matches. Try changing your filters."
+                else -> "akiHex checks compatibility automatically before installation."
+            }
+            if (pending.isNotEmpty() && client == null) preview(pending.first())
+        }
+
+        // Only inspect a small prefix of displayed files. Never block Download on a network probe.
+        private fun preview(file: Artifact) {
+            val request = HubClient(File(activity.cacheDir, "hub"), preview = true)
+            client = request
+            worker = thread(name = "akiHex-preview") {
+                val result = runCatching { request.probe(file) }
+                activity.runOnUiThread {
+                    if (client !== request || !sheet.isShowing || activity.isDestroyed) return@runOnUiThread
+                    client = null
+                    worker = null
+                    attempted.add(file)
+                    val error = result.exceptionOrNull()
+                    if (error is Gguf.Invalid) rejected[file] = error.message ?: "Unsupported model"
+                    if (error is HubError && error.code == 429) attempted.addAll(files)
+                    if (result.getOrNull() != null) recognized.add(file)
+                    if (strict || error is Gguf.Invalid) render() else {
+                        // Keep the button under a finger stable when a preview finishes.
+                        pendingFiles().firstOrNull()?.let { preview(it) }
                     }
                 }
-            }) { checks ->
-                status.text = before
-                checks.forEach { (file, result) ->
-                    val arch = result.getOrNull()
-                    when {
-                        arch != null -> matched[file] = arch
-                        result.isFailure -> rejected[file] = result.exceptionOrNull()?.message ?: "Invalid GGUF"
-                        else -> unknown.add(file)
-                    }
-                }
-                render()
             }
         }
 
         private fun confirm(file: Artifact) {
-            val prompt = Sheet(activity, ui, "Install speech model?", listOf(
-                file.id + " · " + file.path, file.size?.let { "$it bytes" } ?: "Download size unknown",
-                if (file.hash == null) "No publisher checksum available." else "The download will be checked against the Hub SHA-256.",
-                "Only install trusted files. Mobile data charges may apply. Activate separately after validation.",
+            val title = if ((file.size ?: 0) > 0) "Download ${modelSize(file.size)}?" else "Download model?"
+            val prompt = Sheet(activity, ui, title, listOf(
+                file.path, "From ${file.id}",
+                "Only download files you trust. Your active model stays selected until you switch.",
             ))
-            prompt.actions(listOf(ui.button("Cancel") { prompt.dismiss() }), listOf(ui.button("Install") {
+            prompt.actions(listOf(ui.button("Cancel") { prompt.dismiss() }), listOf(ui.button("Download", primary = true) {
                 prompt.dismiss()
+                if (file in rejected) return@button
+                stop()
                 sheet.dismiss()
                 ModelTasks.download(activity, file)
+                showModelProgress(activity, ui)
             }))
             prompt.show()
         }

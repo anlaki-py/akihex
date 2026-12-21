@@ -796,13 +796,8 @@ class SettingsActivity : Activity() {
     }
 
     private fun modelSheet() {
-        ModelTasks.status?.let { status ->
-            if (ModelTasks.canCancel) {
-                val busy = Sheet(this, ui, status, listOf("Choose this file again to resume an interrupted download."))
-                busy.actions(listOf(ui.button("Cancel download") { ModelTasks.cancel(); busy.dismiss() }),
-                    listOf(ui.button("Done") { busy.dismiss() }))
-                busy.show()
-            } else toast(status)
+        if (ModelTasks.status != null) {
+            showModelProgress(this, ui)
             return
         }
         val app = applicationContext
@@ -814,7 +809,7 @@ class SettingsActivity : Activity() {
             trailing = chevron()) { sheet.dismiss(); ModelBrowser(this, ui).show() })
         ModelStore.pending(this)?.let { file ->
             card.row(ui.row("Interrupted download", file.id + " · " + file.path, below = ui.horizontal {
-                addView(ui.button("Resume") { sheet.dismiss(); ModelTasks.download(app, file) })
+                addView(ui.button("Resume") { sheet.dismiss(); ModelTasks.download(app, file); showModelProgress(this@SettingsActivity, ui) })
                 addView(ui.button("Discard") {
                     sheet.dismiss()
                     ModelStore.discard(app, file)
@@ -826,11 +821,11 @@ class SettingsActivity : Activity() {
         val models = listOf(ModelStore.recommended(this)) + ModelStore.installed(this)
         for (model in models) {
             val selected = model.digest == active && model.verified()
-            val size = if (model.file.isFile) model.file.length() / 1_000_000 else 731L
+            val size = if (model.file.isFile) model.file.length() else ModelStore.BYTES
             val detail = listOfNotNull(
                 "Active".takeIf { selected },
                 if (model.recommended) "Recommended" else model.digest.take(8),
-                "$size MB",
+                modelSize(size),
                 ModelStore.source(this, model)?.replace(Regex("@[0-9a-f]{40}"), ""),
             ).joinToString(" · ")
             val action = when {
@@ -843,6 +838,7 @@ class SettingsActivity : Activity() {
                     sheet.dismiss()
                     if (model.recommended && !model.verified()) ModelTasks.download(app, ModelStore.builtin, activate = true)
                     else ModelTasks.start(app, "Checking model") { ModelStore.Candidate(model) }
+                    showModelProgress(this@SettingsActivity, ui)
                 })
                 if (model.file.isFile && model.digest != active) {
                     addView(ui.button("Delete") { confirmDeleteModel(sheet, model) })

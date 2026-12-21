@@ -32,7 +32,7 @@ internal fun InputStream.bounded(limit: Int): ByteArray {
 }
 
 /** One request chain at a time per browser or transfer. No credentials, including on redirects. */
-internal class HubClient(private val cache: File) {
+internal class HubClient(private val cache: File, private val preview: Boolean = false) {
     @Volatile private var current: HttpURLConnection? = null
     @Volatile private var cancelled = false
     fun cancel() {
@@ -53,8 +53,8 @@ internal class HubClient(private val cache: File) {
                 "Unexpected download host"
             }
             val connection = (target.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 12000
-                readTimeout = 30000
+                connectTimeout = if (preview) 3500 else 12000
+                readTimeout = if (preview) 3500 else 30000
                 instanceFollowRedirects = false
                 setRequestProperty("User-Agent", "akiHex/Android")
                 setRequestProperty("Accept-Encoding", "identity")
@@ -74,7 +74,7 @@ internal class HubClient(private val cache: File) {
                     404 -> throw HubError(code, "Repository or file unavailable")
                     429, in 500..599 -> {
                         val delay = connection.getHeaderField("Retry-After")?.toLongOrNull()
-                        if (retries >= 2 || (delay ?: 0) !in 0L..4L) {
+                        if (preview || retries >= 2 || (delay ?: 0) !in 0L..4L) {
                             throw HubError(code, if (code == 429) "Hub rate limit. Retry later" else "Hub unavailable")
                         }
                         Thread.sleep((delay?.times(1000) ?: (800L shl retries)) + kotlin.random.Random.nextLong(300))
@@ -120,20 +120,13 @@ internal class HubClient(private val cache: File) {
     }
 
     fun probe(file: Artifact): String? {
-        var budget = 262144
-        while (budget <= 16777216) {
-            val prefix = request(file.url, "0-" + (budget - 1)) { response ->
-                if (response.responseCode != 206) return@request null
-                val length = checkRange(response.getHeaderField("Content-Range"), 0, budget - 1L, file.size)
-                response.inputStream.use { it.bounded(budget) }.also { check(it.size.toLong() == length) }
-            } ?: return null
-            try {
-                return Gguf.inspect(prefix.inputStream(), file.size)
-            } catch (_: java.io.EOFException) {
-                if (prefix.size < budget) error("Truncated GGUF")
-                budget *= 4
-            }
+        val end = Gguf.PREFIX - 1L
+        return request(file.url, "0-$end") { response ->
+            if (response.responseCode != 206) return@request null
+            val length = checkRange(response.getHeaderField("Content-Range"), 0, end, file.size)
+            val bytes = response.inputStream.use { it.bounded(Gguf.PREFIX) }
+            check(bytes.size.toLong() == length)
+            Gguf.architecture(bytes.inputStream())
         }
-        return null
     }
 }

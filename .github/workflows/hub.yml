@@ -2,7 +2,7 @@ name: Hub integration
 on:
   push:
     branches: [beta]
-    paths: ['android/tools/hub-fixtures.sh', 'android/tools/hub-smoke.sh', '.github/workflows/hub.yml']
+    paths: ['android/app/src/main/java/hex/anlaki/dev/Hub*.kt', 'android/app/src/main/java/hex/anlaki/dev/Gguf.kt', 'android/tools/hub-fixtures.sh', 'android/tools/hub-smoke.sh', '.github/workflows/hub.yml']
   workflow_dispatch:
 permissions:
   contents: read

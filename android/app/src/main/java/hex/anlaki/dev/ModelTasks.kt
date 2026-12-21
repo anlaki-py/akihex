@@ -43,7 +43,7 @@ object ModelTasks {
                 prepare { percent ->
                     if (percent != last) {
                         last = percent
-                        main.post { report("$action $percent%") }
+                        main.post { report(if (percent == 100) "Verifying file…" else "$action $percent%") }
                     }
                 }
             }
@@ -54,7 +54,7 @@ object ModelTasks {
                     Toast.makeText(app, it.message ?: "Couldn't read the model", Toast.LENGTH_LONG).show()
                 }
                 result.onSuccess { candidate ->
-                    report("Checking speech model…")
+                    report("Opening speech model…")
                     Dictation.selectModel(candidate) { error ->
                         candidate.staged?.delete()
                         report(null)
@@ -66,4 +66,33 @@ object ModelTasks {
             }
         }
     }
+}
+
+/** Keep showing the current phase through checksum verification and native loading. */
+internal fun showModelProgress(activity: android.app.Activity, ui: Ui) {
+    if (ModelTasks.status == null) return
+    val sheet = Sheet(activity, ui, "Speech model")
+    val label = ui.title("")
+    val bar = android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal)
+    val cancel = ui.button("Cancel") { ModelTasks.cancel(); sheet.dismiss() }
+    sheet.body.addView(label)
+    sheet.body.addView(ui.space(12))
+    sheet.body.addView(bar)
+    sheet.actions(listOf(cancel), listOf(ui.button("Hide") { sheet.dismiss() }))
+    val update: () -> Unit = {
+        val status = ModelTasks.status
+        if (status == null || activity.isDestroyed) {
+            sheet.dismiss()
+        } else {
+            label.text = status
+            val percent = status.substringAfterLast(' ').removeSuffix("%").toIntOrNull()
+            bar.isIndeterminate = percent == null
+            if (percent != null) bar.progress = percent
+            cancel.visibility = if (ModelTasks.canCancel) android.view.View.VISIBLE else android.view.View.GONE
+        }
+    }
+    sheet.setOnDismissListener { ModelTasks.unlisten(update) }
+    sheet.show()
+    ModelTasks.listen(update)
+    update()
 }

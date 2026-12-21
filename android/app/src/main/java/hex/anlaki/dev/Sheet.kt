@@ -21,10 +21,24 @@ class Sheet(context: Context, private val ui: Ui, title: String, lines: List<Str
     val body: LinearLayout = ui.vertical()
     val footer: LinearLayout = ui.horizontal()
     private val explanation = ui.vertical()
+    private val heading = ui.text(title, 17f, ui.semibold)
+
+    fun heading(value: String) {
+        heading.text = value
+        (body.parent as ScrollView).scrollTo(0, 0)
+    }
 
     init {
         val t = ui.t
-        val panel = ui.vertical {
+        val panel = object : LinearLayout(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                // Recompute the cap when asynchronous content changes or a shorter page opens.
+                val cap = (resources.displayMetrics.heightPixels * 0.85f).toInt()
+                val height = minOf(cap, MeasureSpec.getSize(heightMeasureSpec))
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST))
+            }
+        }.apply {
+            orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 setColor(t.surface)
                 val r = ui.px(16).toFloat()
@@ -37,7 +51,7 @@ class Sheet(context: Context, private val ui: Ui, title: String, lines: List<Str
                 gravity = Gravity.CENTER_HORIZONTAL
                 bottomMargin = ui.px(14)
             })
-            addView(ui.text(title, 17f, ui.semibold))
+            addView(heading)
             addView(explanation.apply { setPadding(0, ui.px(6), 0, ui.px(12)) })
             addView(ScrollView(context).apply { addView(body) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(footer.apply { setPadding(0, ui.px(14), 0, 0) })
@@ -57,11 +71,6 @@ class Sheet(context: Context, private val ui: Ui, title: String, lines: List<Str
             setDimAmount(0.55f)
             @Suppress("DEPRECATION")
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        }
-        // Keep the sheet below 85% of the screen so its list scrolls.
-        panel.post {
-            val max = (context.resources.displayMetrics.heightPixels * 0.85f).toInt()
-            if (panel.height > max) window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, max)
         }
     }
 

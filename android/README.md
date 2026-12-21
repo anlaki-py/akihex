@@ -92,8 +92,10 @@ Choose **Discover models** in the speech model picker to search public Hugging F
 repositories by name, language, `owner/repo` or a Hugging Face model URL. Search
 terms and download requests go to Hugging Face. No account is required. Audio
 and transcripts stay on the phone. Open a repository to filter files by name,
-quantization or maximum size in MB. Check a file or a batch of headers. Enable
-**Matching headers only** to hide unchecked files and incompatible headers.
+quantization or maximum size in MB under **Filters**. Tap **Download** directly.
+akiHex automatically previews up to 32 KiB per displayed file. Select
+**Recognized formats only** to hide unknown and unsupported architectures.
+Full validation runs on the downloaded file before installation.
 
 Install only trusted, single-file speech GGUFs. A header match identifies an
 engine architecture. It cannot predict memory use, accuracy or language quality.

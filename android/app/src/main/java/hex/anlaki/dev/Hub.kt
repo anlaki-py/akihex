@@ -33,8 +33,19 @@ internal fun directId(input: String): String? {
 
 internal data class HubRepo(val id: String, val sha: String? = null, val languages: Set<String> = emptySet(),
     val license: String? = null, val declared: Boolean = false, val downloads: Long = 0) {
-    val info get() = listOfNotNull(languages.takeIf { it.isNotEmpty() }?.take(8)?.joinToString(", ") ?: "Language unknown",
-        license, if (declared) "Engine declared · unverified" else "Unverified").joinToString(" · ")
+    val info get(): String {
+        val labels = languages.take(4).map {
+            when (it) {
+                "ary" -> "Darija"
+                "ar" -> "Arabic"
+                "fr" -> "French"
+                "en" -> "English"
+                else -> it.uppercase()
+            }
+        }
+        val extra = if (languages.size > labels.size) " +${languages.size - labels.size}" else ""
+        return labels.joinToString(", ").ifEmpty { "Languages unknown" } + extra
+    }
 }
 
 internal fun repo(data: JSONObject): HubRepo? {
@@ -51,6 +62,13 @@ internal fun repo(data: JSONObject): HubRepo? {
     return HubRepo(id, data.string("sha"), codes.toSet(), card?.string("license")
         ?: tags.firstOrNull { it.startsWith("license:") }?.substringAfter(':'),
         "transcribe.cpp" in tags || data.string("library_name") == "transcribe.cpp", data.optLong("downloads"))
+}
+
+internal fun modelSize(bytes: Long?): String = when {
+    bytes == null || bytes <= 0 -> "Size unknown"
+    bytes < 100_000 -> "<0.1 MB"
+    else -> java.text.DecimalFormat("#,##0.#", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US))
+        .format(bytes / 1_000_000.0) + " MB"
 }
 
 internal data class Artifact(val id: String, val sha: String, val path: String, val size: Long?, val hash: String?) {
